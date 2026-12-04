@@ -1339,6 +1339,7 @@ function applyState(){
   if ($("psicoterapia")) $("psicoterapia").checked = !!(state.psicoterapia || state.aux?.psicoterapia);
   if ($("agilPsicoterapia")) $("agilPsicoterapia").checked = !!(state.psicoterapia || state.aux?.psicoterapia);
   syncExtendedToAgil(); if(typeof atualizarBannerAcompanhante==="function")atualizarBannerAcompanhante();
+  if (typeof atualizarBannerReadaptado === "function") atualizarBannerReadaptado();
   if (typeof restaurarRascunhoEscritaIA2 === "function") restaurarRascunhoEscritaIA2();
   if (currentAttendanceMode === "agil") {
     document.body.classList.add("mode-agil-active");
@@ -1350,6 +1351,7 @@ function togglePanelsOnly(){
   const readapVal = getRadio("readaptado") || getRadio("agilReadaptado");
   $("readaptadoPanel")?.classList.toggle("hidden", readapVal !== "Sim");
   $("agilReadaptadoPanel")?.classList.toggle("hidden", readapVal !== "Sim");
+  if (typeof atualizarBannerReadaptado === "function") atualizarBannerReadaptado();
 
   const altVal = getRadio("alteracaoMed") || getRadio("agilAlteracaoMed");
   $("alteracaoPanel")?.classList.toggle("hidden", altVal !== "Sim");
@@ -2390,6 +2392,7 @@ function abrirModoIA2(view = "selecao") {
   if (badgeRetroBarra) {
     badgeRetroBarra.style.display = isRetroInvalida ? "inline-flex" : "none";
   }
+  if (typeof atualizarBannerReadaptado === "function") atualizarBannerReadaptado();
 
   document.body.classList.add("modo-ia2-active");
   const container = $("containerModoIA2");
@@ -5761,6 +5764,9 @@ function preservarDadosFichaVinculada() {
     sexo: state.sexo || state.aux.sexo || "",
     cargo: state.cargo || state.aux.cargo || "",
     readaptado: state.readaptado || state.aux.readaptado || "",
+    cidReadaptacao: state.aux.cidReadaptacao || state.aux.readaptacaoCid1 || "",
+    cidReadaptacaoDescricao: state.aux.cidReadaptacaoDescricao || "",
+    dataReadaptacao: state.aux.dataReadaptacao || "",
     cid: state.cid || state.aux.cid || "",
     dataDocumento: state.dataDocumento || state.aux.dataDocumento || "",
     dataExpedicao: state.aux.dataExpedicao || state.dataExpedicao || "",
@@ -5866,7 +5872,14 @@ function preservarDadosFichaVinculada() {
     state.aux.dataIngresso = v.dataIngresso;
     state.aux.ingresso = v.dataIngresso;
   }
+  if (v.cidReadaptacao) {
+    state.aux.cidReadaptacao = v.cidReadaptacao;
+    state.aux.readaptacaoCid1 = v.cidReadaptacao;
+  }
+  if (v.cidReadaptacaoDescricao) state.aux.cidReadaptacaoDescricao = v.cidReadaptacaoDescricao;
+  if (v.dataReadaptacao) state.aux.dataReadaptacao = v.dataReadaptacao;
   aplicarTravaCamposVinculados();
+  if (typeof atualizarBannerReadaptado === "function") atualizarBannerReadaptado();
 }
 window.preservarDadosFichaVinculada = preservarDadosFichaVinculada;
 window.aplicarTravaCamposVinculados = aplicarTravaCamposVinculados;
@@ -6627,6 +6640,17 @@ function aplicarDadosEsisla(dados) {
       if ($("readaptadoPanel")) $("readaptadoPanel").classList.toggle("hidden", rVal !== "Sim");
       if ($("agilReadaptadoPanel")) $("agilReadaptadoPanel").classList.toggle("hidden", rVal !== "Sim");
     }
+    const cidReadapImp = String(dados.cid_readaptacao || dados.readaptacao_cid1 || "").trim().toUpperCase();
+    if (cidReadapImp) {
+      state.aux.cidReadaptacao = cidReadapImp;
+      state.aux.readaptacaoCid1 = cidReadapImp;
+    }
+    if (dados.cid_readaptacao_descricao) {
+      state.aux.cidReadaptacaoDescricao = String(dados.cid_readaptacao_descricao).trim();
+    }
+    if (dados.data_readaptacao) {
+      state.aux.dataReadaptacao = String(dados.data_readaptacao).trim();
+    }
 
     // 2. Funcional & Órgão
     if (dados.orgao) state.aux.orgao = dados.orgao;
@@ -6734,6 +6758,9 @@ function aplicarDadosEsisla(dados) {
         sexo: dados.sexo || state.sexo || state.aux.sexo || "",
         cargo: dados.cargo || state.cargo || state.aux.cargo || "",
         readaptado: dados.readaptado ? (dados.readaptado.toLowerCase().includes("sim") ? "Sim" : "Não") : (state.readaptado || state.aux.readaptado || ""),
+        cidReadaptacao: cidReadapImp || state.aux.cidReadaptacao || "",
+        cidReadaptacaoDescricao: dados.cid_readaptacao_descricao || state.aux.cidReadaptacaoDescricao || "",
+        dataReadaptacao: dados.data_readaptacao || state.aux.dataReadaptacao || "",
         cid: isAcomp ? "Z763" : (dados.cid || state.cid || state.aux.cid || ""),
         dataDocumento: isoDoc || state.dataDocumento || state.aux.dataDocumento || "",
         dataExpedicao: dados.data_expedicao || isoExp || state.aux.dataExpedicao || "",
@@ -6773,6 +6800,7 @@ function aplicarDadosEsisla(dados) {
     if (dados.ultima_licenca_dias) state.aux.ultimaLicencaDias = dados.ultima_licenca_dias;
     if (dados.ultima_licenca_inicio) state.aux.ultimaLicencaInicio = dados.ultima_licenca_inicio;
     if (dados.ultima_licenca_fim) state.aux.ultimaLicencaFim = dados.ultima_licenca_fim;
+    if (typeof atualizarBannerReadaptado === "function") atualizarBannerReadaptado();
 
     // Doença motivo (apenas para acompanhante art. 199; para periciado titular, mantém limpo para o relato clínico)
     if (isAcomp && dados.doenca_motivo) {
@@ -6865,6 +6893,72 @@ function aplicarDadosEsisla(dados) {
     window.__isBulkApplyingIA = false;
   }
 }
+
+function atualizarBannerReadaptado() {
+  const banners = [$("ia2BannerReadaptado"), $("bannerReadaptadoPericia")].filter(Boolean);
+  if (!banners.length) return;
+
+  const v = state?.aux?.dadosFichaVinculada || {};
+  const cidReadap = String(
+    state?.aux?.cidReadaptacao ||
+    v.cidReadaptacao ||
+    state?.aux?.readaptacaoCid1 ||
+    ""
+  ).trim().toUpperCase();
+  const isReadap =
+    String(state?.readaptado || state?.aux?.readaptado || v.readaptado || "").trim().toLowerCase() === "sim" ||
+    Boolean(cidReadap);
+
+  if (!isReadap) {
+    banners.forEach(b => { b.style.display = "none"; b.innerHTML = ""; });
+    return;
+  }
+
+  let cidDesc = String(state?.aux?.cidReadaptacaoDescricao || v.cidReadaptacaoDescricao || "").trim();
+  if (!cidDesc && cidReadap && typeof findCID === "function") {
+    const found = findCID(cidReadap);
+    if (found && found.n) cidDesc = found.n;
+  }
+  const dataReadap = String(state?.aux?.dataReadaptacao || v.dataReadaptacao || "").trim();
+  const cidLicenca = String(state?.cid || state?.aux?.cid || v.cid || "").trim().toUpperCase();
+
+  const sexoRaw = String(state?.sexo || state?.aux?.sexo || v.sexo || "").toLowerCase();
+  const isFem = sexoRaw === "f" || sexoRaw === "feminino" || (typeof inferIsFemininoJS === "function" && inferIsFemininoJS(state, state.aux, v));
+  const tituloBase = isFem ? "Servidora Readaptada" : "Servidor Readaptado";
+
+  let tituloHtml = "";
+  if (cidReadap) {
+    const descPart = cidDesc ? ` — ${esc(cidDesc)}` : "";
+    tituloHtml = `${tituloBase} pelo CID <span class="banner-readaptado-cid-pill">${esc(cidReadap)}</span>${descPart}`;
+  } else {
+    tituloHtml = `${tituloBase} (Readaptação funcional vigente)`;
+  }
+
+  const metaParts = [];
+  if (dataReadap) metaParts.push(`Data da readaptação: <strong>${esc(dataReadap)}</strong>`);
+  metaParts.push("Atenção: o CID acima refere-se à readaptação prévia (não confundir com o CID da licença atual).");
+
+  const licChipHtml = (cidLicenca && cidLicenca.replace(".", "") !== cidReadap.replace(".", ""))
+    ? `<span class="banner-readaptado-lic-chip" title="CID da licença atual informado pelo médico assistente">🩺 CID da licença atual: <strong>${esc(cidLicenca)}</strong></span>`
+    : "";
+
+  const html = `
+    <div class="banner-readaptado-main">
+      <span class="banner-readaptado-ico">⚠️</span>
+      <div>
+        <div class="banner-readaptado-title">${tituloHtml}</div>
+        <div class="banner-readaptado-meta">${metaParts.join(" · ")}</div>
+      </div>
+    </div>
+    ${licChipHtml}
+  `;
+
+  banners.forEach(b => {
+    b.innerHTML = html;
+    b.style.display = "flex";
+  });
+}
+window.atualizarBannerReadaptado = atualizarBannerReadaptado;
 
 function atualizarBannerAcompanhante() {
   const b = $("bannerAcompanhantePericia");

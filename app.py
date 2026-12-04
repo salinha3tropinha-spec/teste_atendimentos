@@ -10317,6 +10317,14 @@ def api_ai_preencher_ficha():
                 ("Cargo", ficha_vinc_dados.get("cargo") or esisla_pre.get("cargo") or ctx_atual.get("cargo")),
                 ("Tempo no Cargo", ficha_vinc_dados.get("tempoCargo") or esisla_pre.get("tempo_cargo") or ctx_atual.get("tempoCargo")),
                 ("Readaptado", ficha_vinc_dados.get("readaptado") or esisla_pre.get("readaptado") or ctx_atual.get("readaptado")),
+                ("CID da Readaptação Funcional Prévia (NÃO é o CID da licença atual)", (
+                    (
+                        f"{ficha_vinc_dados.get('cidReadaptacao') or esisla_pre.get('cid_readaptacao')}"
+                        + (f" — {ficha_vinc_dados.get('cidReadaptacaoDescricao') or esisla_pre.get('cid_readaptacao_descricao')}" if (ficha_vinc_dados.get('cidReadaptacaoDescricao') or esisla_pre.get('cid_readaptacao_descricao')) else "")
+                        + (f" (desde {ficha_vinc_dados.get('dataReadaptacao') or esisla_pre.get('data_readaptacao')})" if (ficha_vinc_dados.get('dataReadaptacao') or esisla_pre.get('data_readaptacao')) else "")
+                    )
+                    if (ficha_vinc_dados.get("cidReadaptacao") or esisla_pre.get("cid_readaptacao")) else ""
+                )),
                 ("Atividades da Readaptação", ficha_vinc.get("atividades_readaptado") or ficha_vinc_dados.get("atividadesReadaptado") or ctx_atual.get("atividadesReadaptado")),
                 ("CID Principal", cid_ancora or esisla_pre.get("cid") or ctx_atual.get("cid")),
                 ("CRM/CRO Assistente", ficha_vinc_dados.get("crmCro") or esisla_pre.get("crm_cro") or ctx_atual.get("crmCro")),
@@ -11982,17 +11990,62 @@ def parse_esisla_text(text: str) -> dict:
         raw_sit = re.split(r'\s+Readapta', raw_sit, flags=re.I)[0].strip()
         data['situacao'] = raw_sit
 
-    # 8. Readaptação
+    # 8. Readaptação (separa claramente o CID de Readaptação do CID da licença do Médico Assistente)
+    def _norm_cid_gpm(letra: str, nums: str) -> str:
+        c = (letra + nums).strip().upper()
+        if len(c) == 4 and '.' not in c:
+            c = f"{c[:3]}.{c[3:]}"
+        return c
+
     m_readap_sim_nao = re.search(r'Readaptad[oa]:\s*([A-Za-zÀ-ú]+)', text, re.I)
-    m_cid_readap = re.search(r'Readapta[çc\ufffd]?[ãa\ufffd]?o CID1:\s*([A-Za-z]\d{2,3}(?:\.\d+)?)', text, re.I)
-    if m_cid_readap and m_cid_readap.group(1):
+    m_cid_readap_legacy = re.search(r'Readapta[çc\ufffd]?[ãa\ufffd]?o\s+CID1:\s*([A-Za-z])\s*([0-9]{2,3}(?:\.[0-9]+)?)', text, re.I)
+    cid_readap_found = ""
+    data_readap_found = ""
+    readap_block_span = None
+
+    # Bloco GPM: "Readaptado: SIM Data Readaptação: 31/03/2026 CID-10: F32"
+    m_readap_gpm = re.search(
+        r'Readaptad[oa]:[^\n\r]{0,140}',
+        text,
+        re.I
+    )
+    if m_readap_gpm:
+        readap_line = m_readap_gpm.group(0)
+        # Limitar antes de qualquer seção seguinte caso pypdf junte linhas
+        readap_line_cut = re.split(
+            r'(?:N[úu\ufffd]?mero\s*:|Sobre\s+a\s+Per[íi\ufffd]?cia|Local\s+e\s+Data|Parecer\s+do\s+M[ée\ufffd]?dico)',
+            readap_line,
+            maxsplit=1,
+            flags=re.I
+        )[0]
+        readap_block_span = (m_readap_gpm.start(), m_readap_gpm.start() + len(readap_line_cut))
+
+        m_dt_r = re.search(r'Data\s+Readapta[çc\ufffd]?[ãa\ufffd]?o:\s*(\d{2}/\d{2}/\d{4})', readap_line_cut, re.I)
+        if m_dt_r:
+            data_readap_found = m_dt_r.group(1).strip()
+
+        m_cid_r_gpm = re.search(r'CID(?:[\s\-]*10)?:\s*([A-Za-z])\s*([0-9]{2,3}(?:\.[0-9]+)?)', readap_line_cut, re.I)
+        if m_cid_r_gpm:
+            cid_readap_found = _norm_cid_gpm(m_cid_r_gpm.group(1), m_cid_r_gpm.group(2))
+
+    if not cid_readap_found and m_cid_readap_legacy:
+        cid_readap_found = _norm_cid_gpm(m_cid_readap_legacy.group(1), m_cid_readap_legacy.group(2))
+
+    if cid_readap_found:
         data['readaptado'] = 'Sim'
-        data['readaptacao_cid1'] = m_cid_readap.group(1).strip().upper()
+        data['cid_readaptacao'] = cid_readap_found
+        data['readaptacao_cid1'] = cid_readap_found
+        cid_r_info = get_cid_info(cid_readap_found)
+        if cid_r_info and cid_r_info.get("nome"):
+            data['cid_readaptacao_descricao'] = cid_r_info["nome"]
     elif m_readap_sim_nao:
         val_rn = m_readap_sim_nao.group(1).strip().upper()
         data['readaptado'] = 'Sim' if val_rn in ('SIM', 'S') else 'Não'
     else:
         data['readaptado'] = 'Não'
+
+    if data_readap_found:
+        data['data_readaptacao'] = data_readap_found
 
     # 9. CRM / CRO Médico Assistente
     m = re.search(r'\b(?:CRM|CRO)\s*(?:M[ée\ufffd]?dico|Dentista)?[:\s\-]+([0-9]{3,10}(?:\/[A-Za-z]{2})?)\b', text, re.I)
@@ -12016,12 +12069,35 @@ def parse_esisla_text(text: str) -> dict:
             raw_nm = " ".join(w.capitalize() if len(w) > 2 else w for w in raw_nm.split())
         data['nome_medico_assistente'] = raw_nm
 
-    # 11. CID 10 (suporta "CID I21.0" e "CID I 21.0")
-    m = re.search(r'CID(?:[\s\-]*10)?[:\s\-]+([A-Za-z])\s*([0-9]{2,3}(?:\.[0-9]+)?)', text, re.I)
-    if m:
-        cid_code = (m.group(1) + m.group(2)).strip().upper()
-        if len(cid_code) == 4 and '.' not in cid_code:
-            cid_code = f"{cid_code[:3]}.{cid_code[3:]}"
+    # 11. CID 10 da Licença (prioriza estritamente "Parecer do Médico Assistente"; nunca confunde com CID de Readaptação)
+    m_cid_licenca = None
+    m_parecer_ass = re.search(r'Parecer\s+do\s+M[ée\ufffd]?dico\s+Assistente', text, re.I)
+    if m_parecer_ass:
+        bloco_ass = text[m_parecer_ass.end():min(len(text), m_parecer_ass.end() + 360)]
+        bloco_ass = re.split(
+            r'(?:Sobre\s+a\s+Per[íi\ufffd]?cia|Registro\s+da\s+Per[íi\ufffd]?cia|Queixa\s+e\s+Dura[çc\ufffd]?[ãa\ufffd]?o|Antecedentes\s+M[óo\ufffd]?rbidos)',
+            bloco_ass,
+            maxsplit=1,
+            flags=re.I
+        )[0]
+        m_cid_licenca = re.search(r'CID(?:[\s\-]*10)?[:\s\-]+([A-Za-z])\s*([0-9]{2,3}(?:\.[0-9]+)?)', bloco_ass, re.I)
+
+    if not m_cid_licenca:
+        # Remove o trecho de CID de readaptação antes da busca geral para nunca contaminar o CID da licença
+        text_sem_readap = text
+        if readap_block_span:
+            s0, s1 = readap_block_span
+            text_sem_readap = text[:s0] + (" " * (s1 - s0)) + text[s1:]
+        text_sem_readap = re.sub(
+            r'Readapta[çc\ufffd]?[ãa\ufffd]?o\s+CID1:\s*[A-Za-z]\s*[0-9]{2,3}(?:\.[0-9]+)?',
+            ' ',
+            text_sem_readap,
+            flags=re.I
+        )
+        m_cid_licenca = re.search(r'CID(?:[\s\-]*10)?[:\s\-]+([A-Za-z])\s*([0-9]{2,3}(?:\.[0-9]+)?)', text_sem_readap, re.I)
+
+    if m_cid_licenca:
+        cid_code = _norm_cid_gpm(m_cid_licenca.group(1), m_cid_licenca.group(2))
         data['cid'] = cid_code
         cid_info = get_cid_info(cid_code)
         if cid_info and cid_info.get("nome"):
@@ -12977,6 +13053,13 @@ def api_esisla_vincular_agenda_batch():
                         aux["diasConcedidos"] = str(dados["dias_solicitados"])
                     if dados.get("cid"):
                         aux["cid"] = dados["cid"]
+                    if dados.get("cid_readaptacao"):
+                        aux["cidReadaptacao"] = dados["cid_readaptacao"]
+                        aux["readaptacaoCid1"] = dados["cid_readaptacao"]
+                    if dados.get("cid_readaptacao_descricao"):
+                        aux["cidReadaptacaoDescricao"] = dados["cid_readaptacao_descricao"]
+                    if dados.get("data_readaptacao"):
+                        aux["dataReadaptacao"] = dados["data_readaptacao"]
                     if dados.get("crm_cro"):
                         aux["crmCro"] = dados["crm_cro"]
                     if dados.get("nome_medico_assistente"):
@@ -13020,6 +13103,9 @@ def api_esisla_vincular_agenda_batch():
                         "regimeJuridico": aux.get("regimeJuridico", ""),
                         "situacao": dados.get("situacao") or aux.get("situacao", ""),
                         "readaptado": existing_payload.get("readaptado") or aux.get("readaptado", "Não"),
+                        "cidReadaptacao": dados.get("cid_readaptacao") or aux.get("cidReadaptacao", ""),
+                        "cidReadaptacaoDescricao": dados.get("cid_readaptacao_descricao") or aux.get("cidReadaptacaoDescricao", ""),
+                        "dataReadaptacao": dados.get("data_readaptacao") or aux.get("dataReadaptacao", ""),
                         "cid": existing_payload.get("cid") or aux.get("cid", ""),
                         "crmCro": existing_payload.get("crmCro") or aux.get("crmCro", ""),
                         "medicoAssistenteNome": aux.get("medicoAssistenteNome", ""),
@@ -13120,6 +13206,10 @@ def api_esisla_vincular_agenda_batch():
                             "ingresso": str(dados.get("data_ingresso", "")),
                             "idade": dados.get("idade", ""),
                             "readaptado": dados.get("readaptado", "Não"),
+                            "cidReadaptacao": dados.get("cid_readaptacao", ""),
+                            "readaptacaoCid1": dados.get("cid_readaptacao", ""),
+                            "cidReadaptacaoDescricao": dados.get("cid_readaptacao_descricao", ""),
+                            "dataReadaptacao": dados.get("data_readaptacao", ""),
                             "orgao": dados.get("orgao", ""),
                             "unidade": dados.get("unidade", ""),
                             "municipio": dados.get("municipio", ""),
@@ -13172,6 +13262,9 @@ def api_esisla_vincular_agenda_batch():
                                 "regimeJuridico": dados.get("regime_juridico", ""),
                                 "situacao": dados.get("situacao", ""),
                                 "readaptado": dados.get("readaptado", "Não"),
+                                "cidReadaptacao": dados.get("cid_readaptacao", ""),
+                                "cidReadaptacaoDescricao": dados.get("cid_readaptacao_descricao", ""),
+                                "dataReadaptacao": dados.get("data_readaptacao", ""),
                                 "cid": dados.get("cid", ""),
                                 "crmCro": dados.get("crm_cro", "Em anexo"),
                                 "medicoAssistenteNome": dados.get("nome_medico_assistente", ""),
@@ -15248,13 +15341,23 @@ def api_save_atendimento(rid=None):
                     a["diasSolicitados"] = saved_dias_sol
                 a["fichaVinculada"] = True
                 a["dadosFichaVinculada"] = {
+                    **dados_vinc,
                     "dataDocumento": saved_dt_doc,
                     "dataExpedicao": saved_dt_exp,
                     "dataExpedicaoIso": saved_dt_exp_iso,
                     "diasSolicitados": saved_dias_sol,
                     "crmCro": dados_vinc.get("crmCro") or old.get("crmCro") or a.get("crmCro") or "",
-                    "medicoAssistenteNome": dados_vinc.get("medicoAssistenteNome") or a.get("medicoAssistenteNome") or ""
+                    "medicoAssistenteNome": dados_vinc.get("medicoAssistenteNome") or a.get("medicoAssistenteNome") or "",
+                    "cidReadaptacao": dados_vinc.get("cidReadaptacao") or old_aux_d.get("cidReadaptacao") or a.get("cidReadaptacao") or "",
+                    "cidReadaptacaoDescricao": dados_vinc.get("cidReadaptacaoDescricao") or old_aux_d.get("cidReadaptacaoDescricao") or a.get("cidReadaptacaoDescricao") or "",
+                    "dataReadaptacao": dados_vinc.get("dataReadaptacao") or old_aux_d.get("dataReadaptacao") or a.get("dataReadaptacao") or "",
                 }
+                if a["dadosFichaVinculada"].get("cidReadaptacao") and not a.get("cidReadaptacao"):
+                    a["cidReadaptacao"] = a["dadosFichaVinculada"]["cidReadaptacao"]
+                if a["dadosFichaVinculada"].get("cidReadaptacaoDescricao") and not a.get("cidReadaptacaoDescricao"):
+                    a["cidReadaptacaoDescricao"] = a["dadosFichaVinculada"]["cidReadaptacaoDescricao"]
+                if a["dadosFichaVinculada"].get("dataReadaptacao") and not a.get("dataReadaptacao"):
+                    a["dataReadaptacao"] = a["dadosFichaVinculada"]["dataReadaptacao"]
 
         incoming = _normalize_workflow_state(payload.get("workflowStatus"), "RASCUNHO")
         

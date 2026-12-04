@@ -9,7 +9,7 @@
 
 <title>Ambiental — Avaliação Médica Pericial LTS</title>
 <!-- v15: validação determinística dos quesitos baseada diretamente nos radio buttons + sincronização de estado -->
-<link rel="stylesheet" href="/ambiental_assistente.css?v=2.3.1">
+<link rel="stylesheet" href="/ambiental_assistente.css?v=2.3.2">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/auth.js?v=2.2.3"></script><script src="/api.js?v=2.2.3"></script></head>
 <body><div id="authLoading" style="position:fixed;inset:0;background:#F2F6FA;z-index:999999;display:grid;place-items:center;font-family:Inter,system-ui,sans-serif;color:#073F87"><div style="display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #DDE6EF;border-radius:14px;padding:13px 16px;box-shadow:0 12px 35px rgba(10,30,55,.1);font-size:12px;font-weight:800"><img src="/logo.png" alt="" style="width:28px;height:28px;object-fit:contain"><span>Verificando sessão...</span></div></div>
 <script>
@@ -169,6 +169,9 @@
           </div>
         </div>
       </div>
+
+      <!-- Alerta Clínico: Servidor(a) Readaptado(a) com CID da Readaptação (separado do CID da licença atual) -->
+      <div id="ia2BannerReadaptado" class="banner-readaptado-alerta" style="display:none" role="status" aria-live="polite"></div>
 
       <!-- VIEW 1: SELEÇÃO DE MODO (Gravação vs Escrita) -->
       <div id="ia2ViewSelecao">
@@ -641,6 +644,9 @@
           </button>
         </div>
       </div>
+
+      <!-- Alerta Clínico: Servidor(a) Readaptado(a) com CID de Readaptação -->
+      <div id="bannerReadaptadoPericia" class="banner-readaptado-alerta" style="display:none" role="status" aria-live="polite"></div>
 
       <!-- Banner Informativo: Perícia de Acompanhante / Familiar (Art. 199 Lei 10.261/68) -->
       <div id="bannerAcompanhantePericia" style="display:none;background:linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%);border:2px solid #F59E0B;border-radius:14px;padding:14px 18px;margin-bottom:18px;box-shadow:0 3px 10px rgba(245,158,11,0.12)">
@@ -2751,7 +2757,7 @@ Atestado de 15 dias do dia 29/09 por Z98.8 favorável."></textarea>
   </button>
 </nav>
 
-<script src="/ambiental_assistente.js?v=2.3.1"></script>
+<script src="/ambiental_assistente.js?v=2.3.2"></script>
 </div> <!-- Fecha a div .app -->
 
 <script>window.addEventListener("pageshow",()=>{AmbientalAuth.me().then(p=>{if(!p) location.replace("/login.html?reason=expired");}).catch(()=>{});});</script></body>
