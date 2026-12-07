@@ -1421,6 +1421,30 @@ function fecharOverlayLancamentoEsisla() {
 }
 window.fecharOverlayLancamentoEsisla = fecharOverlayLancamentoEsisla;
 
+function _resolverCheckboxesExameEsisla(full, aux, fichaTexto, cidCode, exApresFull) {
+    const sis = (typeof detectarSistemaExameFisico === 'function')
+        ? detectarSistemaExameFisico(full, aux, fichaTexto, cidCode)
+        : 'outro';
+    const map = {
+        'voMedico.parEdtcspf': sis === 'tcspf' ? 'X' : '',
+        'voMedico.parEdAc': sis === 'ac' ? 'X' : '',
+        'voMedico.parEdAr': sis === 'ar' ? 'X' : '',
+        'voMedico.parEdAHp': sis === 'ahp' ? 'X' : '',
+        'voMedico.parEdAd': sis === 'ad' ? 'X' : '',
+        'voMedico.parEdAgu': sis === 'agu' ? 'X' : '',
+        'voMedico.parEdAoal': sis === 'aoal' ? 'X' : '',
+        'voMedico.parEdAe': sis === 'ae' ? 'X' : '',
+        'voMedico.parEdSn': sis === 'sn' ? 'X' : '',
+        'voMedico.parEdOs': sis === 'os' ? 'X' : '',
+        'voMedico.parEdEm': sis === 'em' ? 'X' : '',
+        'voMedico.parEdOutro': sis === 'outro' ? 'X' : ''
+    };
+    if (!Object.values(map).some(Boolean) && String(exApresFull || '').trim()) {
+        map['voMedico.parEdOutro'] = 'X';
+    }
+    return map;
+}
+
 async function lancarNoEsislaDireto(enc, btnEl) {
     const id = decodeURIComponent(enc);
     const rec = find(id);
@@ -1498,6 +1522,7 @@ async function lancarNoEsislaDireto(enc, btnEl) {
         const altClinTxt = extBlock('Descrição das Alterações Clínicas encontradas e Relato dos Exames Complementares', '(*) Descrição da(s) Limitação') || v.exam || '';
         const exApresFull = [efGeralTxt, altClinTxt].filter(Boolean).join('\n\n');
         const hdaDocsTxt = extBlock('Atestado/Relatório/Exames Complementares', 'Pressão Arterial') || aux.obsDocumentos || 'Em anexo.';
+        const examCheckboxes = _resolverCheckboxesExameEsisla(full, aux, fichaTexto, cid1, exApresFull);
 
         const payloadExt = {
             protocolo: proto,
@@ -1505,8 +1530,10 @@ async function lancarNoEsislaDireto(enc, btnEl) {
             servidor: v.patient || 'Servidor',
             paciente: v.patient || 'Servidor',
             tipoPericia: tipoPericiaStr,
+            exameFisicoTipo: String(full.exameFisicoTipo || aux.exameFisicoTipo || full.exam?.selected || '').trim(),
             ultima_licenca_fim: aux.ultimaLicencaFim || aux.dadosFichaVinculada?.ultimaLicencaFim || '',
             campos_esisla: {
+                ...examCheckboxes,
                 'voMedico.parRlCat': extBlock('(*) Queixa e Duração', 'Antecedentes Mórbidos') || v.q || '',
                 'voMedico.parRlAp': extBlock('Antecedentes Mórbidos', 'Atestado/Relatório') || v.hist || 'Nega antecedentes mórbidos relevantes.',
                 'voMedico.parRlHda': hdaDocsTxt,
@@ -1684,6 +1711,7 @@ function _montarPayloadItemEsisla(full, id, fichaTexto) {
     const hdaDocsTxt = extBlock('Atestado/Relatório/Exames Complementares', 'Pressão Arterial') || aux.obsDocumentos || 'Em anexo.';
     const medicoClean = String(v.doctor || '').replace(/\s*-\s*CRM.*$/i, '').replace(/\s*CRM[:\s]*\d+.*$/i, '').trim();
     const diasEff = String(full.diasSolicitados ?? aux.diasSolicitados ?? v.dias ?? '1').trim();
+    const examCheckboxes = _resolverCheckboxesExameEsisla(full, aux, fichaTexto, cid1, exApresFull);
 
     return {
         atendimentoId: id,
@@ -1698,8 +1726,10 @@ function _montarPayloadItemEsisla(full, id, fichaTexto) {
             servidor: v.patient || 'Servidor',
             paciente: v.patient || 'Servidor',
             tipoPericia: tipoPericiaStr,
+            exameFisicoTipo: String(full.exameFisicoTipo || aux.exameFisicoTipo || full.exam?.selected || '').trim(),
             ultima_licenca_fim: aux.ultimaLicencaFim || aux.dadosFichaVinculada?.ultimaLicencaFim || '',
             campos_esisla: {
+                ...examCheckboxes,
                 'voMedico.parRlCat': extBlock('(*) Queixa e Duração', 'Antecedentes Mórbidos') || full.queixaDuracao || v.q || '',
                 'voMedico.parRlAp': extBlock('Antecedentes Mórbidos', 'Atestado/Relatório') || full.historicoPregresso || v.hist || 'Nega antecedentes mórbidos relevantes.',
                 'voMedico.parRlHda': hdaDocsTxt,

@@ -281,12 +281,20 @@
             <label>Readaptação CID1:</label><input type="text" readonly value="F32" style="width:70px">
             <label>Data:</label><input type="text" readonly value="31/03/2026" style="width:95px">
           </div>
-          <div class="row" id="blocoUltimaLicenca">
-            <label>Última Licença:</label><input type="text" id="simUltLicDias" readonly value="15" style="width:50px">
-            <label>CID:</label><input type="text" id="simUltLicCid" readonly value="M54" style="width:65px">
-            <label>Início:</label><input type="text" id="simUltLicIni" readonly value="01/01/2025" style="width:95px">
-            <label>Fim:</label><input type="text" id="simUltLicFim" name="dtFimUltimaLicenca" readonly value="15/01/2025" style="width:95px">
-          </div>
+          <p class="row" id="blocoUltimaLicenca">
+            <label for="ultimaLicenca">Última Licença:</label>
+            <input type="text" id="simUltLicDias" name="voResult.intUltimaLicenca" disabled="disabled" value="1" style="width:50px" autocomplete="off">
+            <label>CID:</label>
+            <input type="text" id="simUltLicCid" name="voMedico.cidUltimaLicenca" disabled="disabled" value="I10  " style="width:65px" autocomplete="off">
+            <label>Início:</label>
+            <input type="text" id="simUltLicIni" name="voResult.strDtInicioProvimento" disabled="disabled" value="29/09/2026" style="width:95px" autocomplete="off">
+            <label>Fim:</label>
+            <input type="text" id="simUltLicFim" name="voResult.strDtFimProvimento" disabled="disabled" value="29/09/2026" style="width:95px" autocomplete="off">
+          </p>
+          <p class="row side">
+            <label style="width: 220px" for="dt_in">Data de emissão do atestado:</label>
+            <input type="text" id="simDtInicioAtestado" name="voResult.strDtInicioAtestado" disabled="disabled" value="24/11/2026" style="width:95px" autocomplete="off">
+          </p>
         </fieldset>
 
         <div class="row" style="justify-content:space-between;background:#F8FAFC;border:1px solid #CBD5E1;padding:8px 12px;margin-bottom:12px;">
@@ -323,22 +331,23 @@
             </div>
           </fieldset>
           <fieldset>
-            <legend>(*) Exame Físico Geral / Alterações Clínicas</legend>
+            <legend>(*)Exame Físico Geral</legend>
             <div class="cb-grid">
-              <label><input type="checkbox" id="idParEdtcspf" name="voMedico.parEdtcspf"> Exame Físico Geral</label>
-              <label><input type="checkbox" id="idParEdAc" name="voMedico.parEdAc"> Ap. Cardiovascular</label>
-              <label><input type="checkbox" id="idParEdAr" name="voMedico.parEdAr"> Ap. Respiratório</label>
-              <label><input type="checkbox" id="idParEdAHp" name="voMedico.parEdAHp"> Ap. Hemolinfopoiético</label>
-              <label><input type="checkbox" id="idParEdAd" name="voMedico.parEdAd"> Ap. Digestivo</label>
-              <label><input type="checkbox" id="idParEdAgu" name="voMedico.parEdAgu"> Ap. Geniturinário</label>
-              <label><input type="checkbox" id="idParEdAoal" name="voMedico.parEdAoal"> Ap. Osteomuscular</label>
-              <label><input type="checkbox" id="idParEdAe" name="voMedico.parEdAe"> Sistema Endócrino</label>
-              <label><input type="checkbox" id="idParEdSn" name="voMedico.parEdSn"> Sistema Nervoso</label>
-              <label><input type="checkbox" id="idParEdOs" name="voMedico.parEdOs"> Órgãos dos Sentidos</label>
-              <label><input type="checkbox" id="idParEdEm" name="voMedico.parEdEm"> Exame Mental</label>
-              <label><input type="checkbox" id="idParEdOutro" name="voMedico.parEdOutro"> Outros</label>
+              <label><input type="checkbox" id="idParEdtcspf" name="voMedico.parEdtcspf" value="X" onclick="verificarCheck(this);" autocomplete="off"> Tecido celular subcutâneo Pele e Fâneros</label>
+              <label><input type="checkbox" id="idParEdAc" name="voMedico.parEdAc" value="X" onclick="verificarCheck(this);" autocomplete="off"> Aparelho Circulatório</label>
+              <label><input type="checkbox" id="idParEdAr" name="voMedico.parEdAr" value="X" onclick="verificarCheck(this);" autocomplete="off"> Aparelho Respiratório</label>
+              <label><input type="checkbox" id="idParEdAHp" name="voMedico.parEdAHp" value="X" onclick="verificarCheck(this);" autocomplete="off"> Aparelho Hemolinfopoiético</label>
+              <label><input type="checkbox" id="idParEdAd" name="voMedico.parEdAd" value="X" onclick="verificarCheck(this);" autocomplete="off"> Aparelho Digestivo</label>
+              <label><input type="checkbox" id="idParEdAgu" name="voMedico.parEdAgu" value="X" onclick="verificarCheck(this);" autocomplete="off"> Aparelho Geniturinário</label>
+              <label><input type="checkbox" id="idParEdAoal" name="voMedico.parEdAoal" value="X" onclick="verificarCheck(this);" autocomplete="off"> Aparelho Osteomuscular e Tecido Conjutivo</label>
+              <label><input type="checkbox" id="idParEdAe" name="voMedico.parEdAe" value="X" onclick="verificarCheck(this);" autocomplete="off"> Aparelho Endócrino</label>
+              <label><input type="checkbox" id="idParEdSn" name="voMedico.parEdSn" value="X" onclick="verificarCheck(this);" autocomplete="off"> Sistema Nervoso</label>
+              <label><input type="checkbox" id="idParEdOs" name="voMedico.parEdOs" value="X" onclick="verificarCheck(this);" autocomplete="off"> Órgãos dos Sentidos</label>
+              <label><input type="checkbox" id="idParEdEm" name="voMedico.parEdEm" value="X" onclick="verificarCheck(this);" autocomplete="off"> Exame Mental</label>
+              <label><input type="checkbox" id="idParEdOutro" name="voMedico.parEdOutro" value="X" onclick="verificarCheck(this);" autocomplete="off"> Outros</label>
             </div>
-            <textarea name="voMedico.parRlExApres" id="idExameApres" placeholder="Exame Físico Geral e Alterações Clínicas"></textarea>
+            <input type="hidden" name="voMedico.parNaoApEx" value="" autocomplete="off">
+            <textarea name="voMedico.parRlExApres" id="idExameApres" disabled="disabled" placeholder="(*)Descrição das Alterações Clínicas encontradas e Relato dos Exames Complementares"></textarea>
           </fieldset>
           <fieldset>
             <legend>(*) Descrição da(s) Limitação(ções) Física(s) e/ou Mental(is) encontrada(s)</legend>
@@ -471,21 +480,26 @@
     else if (screen === 'busca') lbl.textContent = 'Tela: Busca de Protocolo (#strProtocolo)';
     else if (screen === 'laudo') {
       if (preset === 'sobrep60') {
+        document.getElementById('simUltLicIni').value = '20/11/2026';
         document.getElementById('simUltLicFim').value = '04/12/2026';
+        document.getElementById('simDtInicioAtestado').value = '04/12/2026';
         document.getElementById('dtIniPm').value = '04/12/2026';
         document.getElementById('qtDiasPm').value = '60';
         document.getElementById('flPfinalF').checked = true;
         lbl.textContent = 'Tela: Laudo (Sobreposição ≥ 60 dias — Últ. Lic. Fim 04/12/2026)';
       } else if (preset === 'sobrep15') {
+        document.getElementById('simUltLicIni').value = '20/11/2026';
         document.getElementById('simUltLicFim').value = '04/12/2026';
+        document.getElementById('simDtInicioAtestado').value = '04/12/2026';
         document.getElementById('dtIniPm').value = '04/12/2026';
         document.getElementById('qtDiasPm').value = '15';
         document.getElementById('flPfinalF').checked = true;
         lbl.textContent = 'Tela: Laudo (Sobreposição < 60 dias — Últ. Lic. Fim 04/12/2026)';
       } else {
-        document.getElementById('simUltLicIni').value = '01/01/2025';
-        document.getElementById('simUltLicFim').value = '15/01/2025';
-        lbl.textContent = 'Tela: Laudo Normal (sem sobreposição)';
+        document.getElementById('simUltLicIni').value = '29/09/2026';
+        document.getElementById('simUltLicFim').value = '29/09/2026';
+        document.getElementById('simDtInicioAtestado').value = '24/11/2026';
+        lbl.textContent = 'Tela: Laudo Normal (Últ. Lic. 29/09/2026 · Emissão 24/11/2026 — sem sobreposição)';
       }
     }
   }
@@ -511,6 +525,15 @@
     document.getElementById('timerCorpo').textContent = '30:00';
   }
 
+  function verificarCheck() {
+    const anyChecked = Array.from(document.querySelectorAll('#screenLaudo input[type="checkbox"][name^="voMedico.parEd"]')).some(cb => cb.checked);
+    const tx = document.getElementById('idExameApres');
+    if (tx) {
+      tx.disabled = !anyChecked;
+      if (anyChecked) tx.removeAttribute('disabled');
+    }
+  }
+
   function compareDataInicio() {
     const erro = document.getElementById('esislaErroBox');
     const ok = document.getElementById('esislaSucessoBox');
@@ -519,15 +542,18 @@
 
     const queixa = (document.getElementById('voMedico.parRlCat')?.value || '').trim();
     const just = (document.getElementById('justificaPericia')?.value || '').trim();
-    if (!queixa || !just) {
-      erro.textContent = 'Erro de validação: preencha os campos obrigatórios (*) Queixa e Duração e Justificativa.';
+    const anyExame = Array.from(document.querySelectorAll('#screenLaudo input[type="checkbox"][name^="voMedico.parEd"]')).some(cb => cb.checked);
+    if (!queixa || !just || !anyExame) {
+      erro.textContent = !anyExame
+        ? 'Erro de validação: marque ao menos uma opção em (*)Exame Físico Geral.'
+        : 'Erro de validação: preencha os campos obrigatórios (*) Queixa e Duração e Justificativa.';
       erro.style.display = 'block';
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return false;
     }
 
     const isFav = document.getElementById('flPfinalF').checked;
-    const dtIni = parseBrDate(document.getElementById('dtIniPm').value);
+    const dtIni = parseBrDate(document.getElementById('dtIniPm').value || document.getElementById('simDtInicioAtestado').value);
     const dtFimUlt = parseBrDate(document.getElementById('simUltLicFim').value);
 
     if (isFav && dtIni && dtFimUlt && dtIni <= dtFimUlt) {

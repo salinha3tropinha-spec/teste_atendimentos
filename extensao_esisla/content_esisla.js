@@ -169,39 +169,113 @@
       setInput('textarea[name="voMedico.parRlAp"]', sanitizeText(campos['voMedico.parRlAp'], 2000), 'Antecedentes');
       setInput('textarea[name="voMedico.parRlHda"]', sanitizeText(campos['voMedico.parRlHda'], 2500), 'Histórico (HDA)');
 
-      // 2. Exame Físico Geral (Textarea e 12 Checkboxes)
+      // 2. Exame Físico Geral (12 Checkboxes Oficiais DPME + Textarea #idExameApres)
       var cbs = [
-        { n: 'voMedico.parEdtcspf', id: 'idParEdtcspf' },
-        { n: 'voMedico.parEdAc', id: 'idParEdAc' },
-        { n: 'voMedico.parEdAr', id: 'idParEdAr' },
-        { n: 'voMedico.parEdAHp', id: 'idParEdAHp' },
-        { n: 'voMedico.parEdAd', id: 'idParEdAd' },
-        { n: 'voMedico.parEdAgu', id: 'idParEdAgu' },
-        { n: 'voMedico.parEdAoal', id: 'idParEdAoal' },
-        { n: 'voMedico.parEdAe', id: 'idParEdAe' },
-        { n: 'voMedico.parEdSn', id: 'idParEdSn' },
-        { n: 'voMedico.parEdOs', id: 'idParEdOs' },
-        { n: 'voMedico.parEdEm', id: 'idParEdEm' },
-        { n: 'voMedico.parEdOutro', id: 'idParEdOutro' }
+        { n: 'voMedico.parEdtcspf', id: 'idParEdtcspf', key: 'tcspf' },
+        { n: 'voMedico.parEdAc', id: 'idParEdAc', key: 'ac' },
+        { n: 'voMedico.parEdAr', id: 'idParEdAr', key: 'ar' },
+        { n: 'voMedico.parEdAHp', id: 'idParEdAHp', key: 'ahp' },
+        { n: 'voMedico.parEdAd', id: 'idParEdAd', key: 'ad' },
+        { n: 'voMedico.parEdAgu', id: 'idParEdAgu', key: 'agu' },
+        { n: 'voMedico.parEdAoal', id: 'idParEdAoal', key: 'aoal' },
+        { n: 'voMedico.parEdAe', id: 'idParEdAe', key: 'ae' },
+        { n: 'voMedico.parEdSn', id: 'idParEdSn', key: 'sn' },
+        { n: 'voMedico.parEdOs', id: 'idParEdOs', key: 'os' },
+        { n: 'voMedico.parEdEm', id: 'idParEdEm', key: 'em' },
+        { n: 'voMedico.parEdOutro', id: 'idParEdOutro', key: 'outro' }
       ];
+
+      function inferirSistemaExameFallback() {
+        var tipoRaw = String(payloadObj.exameFisicoTipo || campos.exameFisicoTipo || '').toLowerCase();
+        var exTxt = String(campos['voMedico.parRlExApres'] || '').toLowerCase();
+        var cidRaw = String(campos['voResult.voParecerFinal.cdCidPm'] || campos['cdCidPm'] || '').trim().toUpperCase();
+        var combo = tipoRaw + ' ' + exTxt.slice(0, 260);
+        if (cidRaw.startsWith('Z76')) return 'outro';
+        if (tipoRaw === 'exame mental' || (tipoRaw.includes('mental') && !tipoRaw.includes('físic') && !tipoRaw.includes('fisic'))) return 'em';
+        if (combo.includes('osteomuscular') || combo.includes('conjutivo') || combo.includes('conjuntivo') || combo.includes('ortop')) return 'aoal';
+        if (combo.includes('circulat') || combo.includes('cardio')) return 'ac';
+        if (combo.includes('respirat') || combo.includes('pulmon')) return 'ar';
+        if (combo.includes('pele') || combo.includes('fânero') || combo.includes('fanero') || combo.includes('subcut') || combo.includes('dermat')) return 'tcspf';
+        if (combo.includes('digest') || combo.includes('gastr')) return 'ad';
+        if (combo.includes('genit') || combo.includes('urin') || combo.includes('renal')) return 'agu';
+        if (combo.includes('hemolin') || combo.includes('hemat')) return 'ahp';
+        if (combo.includes('endocrin') || combo.includes('endócrin') || combo.includes('metabol') || combo.includes('diabet')) return 'ae';
+        if (combo.includes('nervoso') || combo.includes('neurol')) return 'sn';
+        if (combo.includes('sentidos') || combo.includes('oftalm') || combo.includes('otol')) return 'os';
+        if (exTxt.startsWith('exame mental') || /(?:humor|afeto|ansiedade|pensamento ruminante|depressiv|psicomotor|labilidade|insight)/i.test(exTxt)) return 'em';
+        if (/(?:las[eèé]gue|paravertebral|mobilidade ativa|amplitude articular|tendinite|bursite|coluna lombar|coluna cervical|joelho|ombro|mmii|mmss)/i.test(exTxt)) return 'aoal';
+        if (cidRaw.startsWith('F')) return 'em';
+        if (cidRaw.startsWith('M') || cidRaw.startsWith('S') || cidRaw.startsWith('T')) return 'aoal';
+        if (cidRaw.startsWith('I')) return 'ac';
+        if (cidRaw.startsWith('J')) return 'ar';
+        if (cidRaw.startsWith('L')) return 'tcspf';
+        if (cidRaw.startsWith('K')) return 'ad';
+        if (cidRaw.startsWith('N')) return 'agu';
+        if (cidRaw.startsWith('D5') || cidRaw.startsWith('D6') || cidRaw.startsWith('D7')) return 'ahp';
+        if (cidRaw.startsWith('E')) return 'ae';
+        if (cidRaw.startsWith('G')) return 'sn';
+        if (cidRaw.startsWith('H')) return 'os';
+        return 'outro';
+      }
+
+      var desejados = {};
+      var temAlgumExplicitamenteMarcado = false;
+      cbs.forEach(function(item) {
+        var val = campos[item.n] !== undefined ? campos[item.n] : campos[item.id];
+        var isOn = !!(val && val !== '0' && val !== 0 && String(val).toLowerCase() !== 'false');
+        desejados[item.n] = isOn;
+        if (isOn) temAlgumExplicitamenteMarcado = true;
+      });
+      if (!temAlgumExplicitamenteMarcado && (campos['voMedico.parRlExApres'] || payloadObj.exameFisicoTipo || campos['cdCidPm'] || campos['voResult.voParecerFinal.cdCidPm'])) {
+        var infKey = inferirSistemaExameFallback();
+        var matchCb = cbs.find(function(x) { return x.key === infKey; }) || cbs[cbs.length - 1];
+        if (matchCb) {
+          desejados[matchCb.n] = true;
+          temAlgumExplicitamenteMarcado = true;
+        }
+      }
+
+      // Fase A: desmarca os não selecionados; Fase B: marca o(s) selecionado(s) disparando onclick="verificarCheck(this);"
+      cbs.forEach(function(item) {
+        if (!desejados[item.n]) setCheckbox(item.n, item.id, false);
+      });
       var temAlgumMarcado = false;
       cbs.forEach(function(item) {
-        var isChecked = !!(campos[item.n] || campos[item.id]);
-        setCheckbox(item.n, item.id, isChecked);
-        if (isChecked) temAlgumMarcado = true;
+        if (desejados[item.n]) {
+          setCheckbox(item.n, item.id, true);
+          temAlgumMarcado = true;
+        }
       });
 
-      if (temAlgumMarcado && typeof win.exameApresentado === 'function') {
-        try { win.exameApresentado(); } catch(_) {}
+      if (temAlgumMarcado) {
+        var hidNaoAp = doc.querySelector('input[name="voMedico.parNaoApEx"]');
+        if (hidNaoAp) hidNaoAp.value = '';
+        if (typeof win.exameApresentado === 'function') {
+          try { win.exameApresentado(); } catch(_) {}
+        }
       }
 
       var exApres = doc.getElementById('idExameApres') || doc.querySelector('textarea[name="voMedico.parRlExApres"]');
       if (exApres) {
         exApres.removeAttribute('disabled');
         exApres.disabled = false;
+        exApres.readOnly = false;
       }
-      setInput('textarea[name="voMedico.parRlExApres"]', sanitizeText(campos['voMedico.parRlExApres'], 2500), 'Exame Físico');
-      setInput('#idExameApres', sanitizeText(campos['voMedico.parRlExApres'], 2500));
+      var textoExApres = sanitizeText(campos['voMedico.parRlExApres'], 2500);
+      setInput('textarea[name="voMedico.parRlExApres"]', textoExApres, 'Exame Físico');
+      setInput('#idExameApres', textoExApres);
+      if (temAlgumMarcado && exApres && textoExApres) {
+        setTimeout(function() {
+          try {
+            exApres.removeAttribute('disabled');
+            exApres.disabled = false;
+            if (!exApres.value) {
+              exApres.value = textoExApres;
+              trigger(exApres);
+            }
+          } catch(_) {}
+        }, 120);
+      }
 
       // 3. Descrição das Limitações
       setInput('textarea[name="voMedico.parRlReqExComp"]', sanitizeText(campos['voMedico.parRlReqExComp'], 2500), 'Limitações');
@@ -1684,27 +1758,72 @@
 
   function lerDataFimUltimaLicenca(payload) {
     const docs = _coletarDocsEsisla();
-    for (const d of docs) {
-      const direct = d.getElementById('simUltLicFim') ||
-        d.querySelector('input[name*="dtFimUlt" i], input[name*="fimUltima" i], input[name*="dtFimLic" i]');
-      if (direct && _parseBrDateObj(direct.value)) return direct.value.trim();
+    let encontrouCampoOficial = false;
 
-      // Busca label "Fim:" na mesma linha de "Última Licença"
-      const rows = d.querySelectorAll('tr, .row, p, div');
+    for (const d of docs) {
+      // 1. Campo oficial exato do e-SISLA (Última Licença -> Fim)
+      const oficial = d.querySelector('input[name="voResult.strDtFimProvimento"]') || d.getElementById('simUltLicFim');
+      if (oficial) {
+        encontrouCampoOficial = true;
+        const val = String(oficial.value || '').trim();
+        if (_parseBrDateObj(val)) return val;
+        // Se o campo oficial existe na tela mas está vazio, o servidor não tem licença anterior ativa!
+        return '';
+      }
+
+      // 2. Nomes alternativos explícitos de fim de última licença
+      const direct = d.querySelector('input[name*="dtFimUlt" i], input[name*="fimUltima" i], input[name*="dtFimLic" i]');
+      if (direct) {
+        encontrouCampoOficial = true;
+        const val = String(direct.value || '').trim();
+        return _parseBrDateObj(val) ? val : '';
+      }
+    }
+
+    // 3. Fallback folha seguro (somente <p> ou <tr> sem containers filhos, NUNCA <div> pai da página!)
+    for (const d of docs) {
+      const rows = d.querySelectorAll('p, tr');
       for (const row of rows) {
+        if (row.querySelector('p, tr, div, fieldset, table')) continue;
         const txt = String(row.textContent || '');
         if (/Última\s+Licen[çc]a/i.test(txt) && /Fim\s*:/i.test(txt)) {
           const inps = Array.from(row.querySelectorAll('input[type="text"], input:not([type])'));
-          for (let i = inps.length - 1; i >= 0; i--) {
-            if (_parseBrDateObj(inps[i].value)) return inps[i].value.trim();
+          if (inps.length <= 6) {
+            for (let i = inps.length - 1; i >= 0; i--) {
+              const v = String(inps[i].value || '').trim();
+              if (_parseBrDateObj(v)) return v;
+            }
           }
           const mFim = txt.match(/Fim\s*:\s*(\d{2}\/\d{2}\/\d{4})/i);
           if (mFim) return mFim[1];
         }
       }
     }
+
+    if (encontrouCampoOficial) return '';
     const fromPayload = String(payload?.ultima_licenca_fim || payload?.ultimaLicencaFim || '').trim();
     return _parseBrDateObj(fromPayload) ? fromPayload : '';
+  }
+
+  function lerDataInicioAtestadoAtual(payload) {
+    const campos = payload?.campos_esisla || payload || {};
+    const docs = _coletarDocsEsisla();
+    for (const d of docs) {
+      // 1. Campo oficial exato do e-SISLA (Data de emissão do atestado)
+      const oficial = d.querySelector('input[name="voResult.strDtInicioAtestado"]') || d.getElementById('simDtInicioAtestado');
+      if (oficial) {
+        const val = String(oficial.value || '').trim();
+        if (_parseBrDateObj(val)) return val;
+      }
+    }
+    // 2. Fallback: data de início enviada no payload do sistema Ambiental
+    const fromPayload = String(campos['voResult.voParecerFinal.dtIniPm'] || '').trim();
+    if (_parseBrDateObj(fromPayload)) return fromPayload;
+    for (const d of docs) {
+      const inpIni = d.querySelector('input[name="voResult.voParecerFinal.dtIniPm"]') || d.getElementById('dtIniPm');
+      if (inpIni && _parseBrDateObj(inpIni.value)) return String(inpIni.value).trim();
+    }
+    return '';
   }
 
   function avaliarSobreposicaoDatas(payload) {
@@ -1712,15 +1831,22 @@
     const parecer = String(campos['voResult.voParecerFinal.flPfinal'] || 'F').trim().toUpperCase();
     if (parecer !== 'F') return { sobreposicao: false };
 
-    const dtIniStr = String(campos['voResult.voParecerFinal.dtIniPm'] || '').trim();
+    const dtIniStr = lerDataInicioAtestadoAtual(payload);
     const diasOrig = parseInt(String(campos['voResult.voParecerFinal.qtDiasPm'] || '').replace(/\D/g, ''), 10) || 0;
     const dtFimUltStr = lerDataFimUltimaLicenca(payload);
 
     const dtIni = _parseBrDateObj(dtIniStr);
     const dtFimUlt = _parseBrDateObj(dtFimUltStr);
-    if (!dtIni || !dtFimUlt || diasOrig <= 0) return { sobreposicao: false };
+    try {
+      console.log(`[Ambiental e-SISLA] Verificação de sobreposição: Fim Última Licença="${dtFimUltStr || 'vazio'}" vs Emissão Atestado="${dtIniStr || 'vazio'}" (dias=${diasOrig})`);
+    } catch (_) {}
 
-    if (dtIni.getTime() > dtFimUlt.getTime()) return { sobreposicao: false };
+    if (!dtIni || !dtFimUlt || diasOrig <= 0) return { sobreposicao: false, dtIniOrig: dtIniStr, dtFimUltStr };
+
+    // Sem sobreposição quando o atestado atual começa DEPOIS do fim da última licença (ex.: 24/11/2026 > 29/09/2026)
+    if (dtIni.getTime() > dtFimUlt.getTime()) {
+      return { sobreposicao: false, dtIniOrig: dtIniStr, dtFimUltStr };
+    }
 
     // Sobreposição confirmada! Nova data = fimUltimaLicenca + 1 dia
     const novaData = new Date(dtFimUlt.getFullYear(), dtFimUlt.getMonth(), dtFimUlt.getDate() + 1);
