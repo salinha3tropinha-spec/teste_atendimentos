@@ -87,6 +87,14 @@
 
   <div class="top-actions">
 
+    <div class="sync-chip" id="filaEsislaTopChip" onclick="abrirModalFilaLancamentoEsisla()" title="Abrir Fila de Lançamento Automático no e-SISLA (com auditoria pré-voo DPME)" style="cursor:pointer;border:1.5px solid #10B981;background:linear-gradient(135deg,#ECFDF5 0%,#F0FDF4 100%);">
+      <span style="font-size:15px;">🚀</span>
+      <div class="sync-chip-info">
+        <span class="sync-chip-title" id="filaEsislaTopCount" style="color:#065F46;font-weight:800;">Fila e-SISLA (0)</span>
+        <small class="sync-chip-sub" id="filaEsislaTopSub" style="color:#047857;">Auditoria pré-voo DPME</small>
+      </div>
+    </div>
+
     <div class="sync-chip online-top-chip" id="onlineDoctorsTopChip" title="Clique para ver quais médicos estão on-line e em atendimento agora" onclick="scrollToOnlineDoctorsMonitor()">
       <span class="sync-dot online-pulse-dot" id="topOnlineDot"></span>
       <div class="sync-chip-info">
@@ -804,6 +812,14 @@
 
         <div class="cfg-maint-box">
           <div>
+            <strong>📊 Exportar Resultados Lançados no e-SISLA (.csv)</strong>
+            <small>Coleta os dados efetivamente preenchidos e concluídos no e-SISLA de cada colaborador (protocolo, médico, parecer final, dias, CIDs e ajustes de sobreposição).</small>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="exportarResultadosEsislaCSV()" style="background:linear-gradient(135deg,#059669 0%,#10B981 100%);border:none">📊 Exportar Resultados e-SISLA</button>
+        </div>
+
+        <div class="cfg-maint-box">
+          <div>
             <strong>🧹 Renovar cache de listagem desta estação</strong>
             <small>Remove apenas o snapshot temporário da fila em sessão e baixa novamente todos os registros direto do servidor PostgreSQL.</small>
           </div>
@@ -1335,6 +1351,251 @@
   </div>
 </div>
 
-<script src="/gestao_atendimentos.js?v=2.1.0"></script>
+<!-- MODAL PROFISSIONAL: FILA DE LANÇAMENTO EM LOTE E-SISLA (AUDITORIA PRÉ-VOO DPME + EDIÇÃO RÁPIDA INLINE) -->
+<style>
+  #modalFilaLancamentoEsisla .fila-card {
+    border-radius: 14px;
+    padding: 13px 15px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    transition: box-shadow 0.2s ease, transform 0.15s ease, border-color 0.2s ease;
+  }
+  #modalFilaLancamentoEsisla .fila-card:hover {
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.09);
+  }
+  #modalFilaLancamentoEsisla .fila-card.editing {
+    box-shadow: 0 12px 30px rgba(37, 99, 235, 0.16);
+    border-color: #2563EB !important;
+    border-left-color: #2563EB !important;
+    background: #FFFFFF !important;
+  }
+  #modalFilaLancamentoEsisla .fila-inline-editor {
+    margin-top: 12px;
+    padding: 16px;
+    border-radius: 13px;
+    background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 100%);
+    border: 1.5px solid #BFDBFE;
+    animation: filaEditorSlideIn 0.2s ease-out;
+  }
+  @keyframes filaEditorSlideIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  #modalFilaLancamentoEsisla .fila-ed-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 10px;
+  }
+  #modalFilaLancamentoEsisla .fila-ed-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #modalFilaLancamentoEsisla .fila-ed-field label {
+    font-size: 11px;
+    font-weight: 800;
+    color: #334155;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #modalFilaLancamentoEsisla .fila-ed-input,
+  #modalFilaLancamentoEsisla .fila-ed-select,
+  #modalFilaLancamentoEsisla .fila-ed-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1.5px solid #CBD5E1;
+    border-radius: 9px;
+    font-size: 13px;
+    color: #0F172A;
+    background: #FFFFFF;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    font-family: inherit;
+  }
+  #modalFilaLancamentoEsisla .fila-ed-input:focus,
+  #modalFilaLancamentoEsisla .fila-ed-select:focus,
+  #modalFilaLancamentoEsisla .fila-ed-textarea:focus {
+    outline: none;
+    border-color: #2563EB;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+  }
+  #modalFilaLancamentoEsisla .fila-ed-textarea {
+    resize: vertical;
+    line-height: 1.48;
+    min-height: 74px;
+  }
+  #modalFilaLancamentoEsisla .fila-seg-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  #modalFilaLancamentoEsisla .fila-seg-btn {
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1.5px solid #CBD5E1;
+    background: #FFFFFF;
+    font-size: 12px;
+    font-weight: 800;
+    color: #475569;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  #modalFilaLancamentoEsisla .fila-seg-btn.active-fav {
+    background: linear-gradient(135deg, #059669 0%, #10B981 100%);
+    border-color: #059669;
+    color: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.28);
+  }
+  #modalFilaLancamentoEsisla .fila-seg-btn.active-contra {
+    background: linear-gradient(135deg, #DC2626 0%, #EF4444 100%);
+    border-color: #DC2626;
+    color: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(239, 68, 68, 0.28);
+  }
+  #modalFilaLancamentoEsisla .fila-quesito-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    border: 1.5px solid #CBD5E1;
+    background: #FFFFFF;
+    color: #334155;
+    transition: all 0.15s ease;
+    user-select: none;
+  }
+  #modalFilaLancamentoEsisla .fila-quesito-chip.is-sim {
+    background: #ECFDF5;
+    border-color: #34D399;
+    color: #065F46;
+  }
+  #modalFilaLancamentoEsisla .fila-quesito-chip.is-nao {
+    background: #FEF2F2;
+    border-color: #FCA5A5;
+    color: #991B1B;
+  }
+  #modalFilaLancamentoEsisla .fila-ed-tabs {
+    display: flex;
+    gap: 6px;
+    border-bottom: 1.5px solid #E2E8F0;
+    margin: 12px 0 10px;
+    padding-bottom: 8px;
+  }
+  #modalFilaLancamentoEsisla .fila-ed-tab {
+    padding: 6px 13px;
+    border-radius: 8px;
+    border: 1.5px solid transparent;
+    background: #F1F5F9;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  #modalFilaLancamentoEsisla .fila-ed-tab.active {
+    background: #1E3A8A;
+    color: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(30, 58, 138, 0.22);
+  }
+  #modalFilaLancamentoEsisla .fila-char-count {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #64748B;
+    font-variant-numeric: tabular-nums;
+  }
+  #modalFilaLancamentoEsisla .fila-char-count.over {
+    color: #DC2626;
+    font-weight: 900;
+  }
+  #modalFilaLancamentoEsisla .fila-ed-footer {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1.5px solid #E2E8F0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  @media (max-width: 780px) {
+    #modalFilaLancamentoEsisla .fila-ed-grid > div {
+      grid-column: span 12 !important;
+    }
+  }
+</style>
+<div class="modal" id="modalFilaLancamentoEsisla" style="display:none">
+  <div class="dialog" style="width:min(1080px,96vw);max-height:93vh;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;">
+    <div class="dialog-head" style="background:linear-gradient(135deg,#0F172A 0%,#1E3A5F 100%);color:#fff;padding:16px 20px;border-bottom:2px solid #10B981;">
+      <div>
+        <strong style="font-size:16.5px;color:#fff;display:flex;align-items:center;gap:8px;">🚀 Fila de Lançamento Oficial no e-SISLA (DPME)</strong>
+        <span style="font-size:12px;color:#CBD5E1;display:block;margin-top:3px;">Edite qualquer ficha direto na fila: salva no banco de dados e libera automaticamente para envio (auditoria dispensada pelo ADM).</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="adicionarTodosFinalizadosFilaEsisla()" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.28);font-weight:700;">⚡ + Todos Finalizados</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="reauditarFilaLancamentoEsisla()" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.28);font-weight:700;">🔄 Reauditar</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="fecharModalFilaLancamentoEsisla()" style="background:rgba(255,255,255,0.15);color:#fff;border-color:transparent;font-weight:800;">✕</button>
+      </div>
+    </div>
+
+    <div style="padding:14px 20px;background:#F8FAFC;border-bottom:1px solid #E2E8F0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;" id="filaEsislaKpis">
+      <div style="background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:10px 12px;">
+        <span style="font-size:10.5px;font-weight:800;color:#64748B;text-transform:uppercase;">Total na Fila</span>
+        <strong id="filaKpiTotal" style="display:block;font-size:20px;color:#0F172A;margin-top:2px;">0</strong>
+      </div>
+      <div style="background:#ECFDF5;border:1.5px solid #6EE7B7;border-radius:12px;padding:10px 12px;">
+        <span style="font-size:10.5px;font-weight:800;color:#047857;text-transform:uppercase;">🟢 Aptas / Liberadas ADM</span>
+        <strong id="filaKpiAptas" style="display:block;font-size:20px;color:#065F46;margin-top:2px;">0</strong>
+      </div>
+      <div style="background:#FFFBEB;border:1.5px solid #FCD34D;border-radius:12px;padding:10px 12px;">
+        <span style="font-size:10.5px;font-weight:800;color:#B45309;text-transform:uppercase;">🟡 Atenção</span>
+        <strong id="filaKpiAtencao" style="display:block;font-size:20px;color:#92400E;margin-top:2px;">0</strong>
+      </div>
+      <div style="background:#FEF2F2;border:1.5px solid #FCA5A5;border-radius:12px;padding:10px 12px;">
+        <span style="font-size:10.5px;font-weight:800;color:#B91C1C;text-transform:uppercase;">🔴 Ruins / Bloqueadas</span>
+        <strong id="filaKpiBloqueadas" style="display:block;font-size:20px;color:#991B1B;margin-top:2px;">0</strong>
+      </div>
+    </div>
+
+    <!-- Barra de Progresso do Lote em Execução -->
+    <div id="filaEsislaBatchProgressBar" style="display:none;padding:12px 20px;background:linear-gradient(90deg,#EFF6FF,#ECFDF5);border-bottom:1.5px solid #93C5FD;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+        <strong id="filaBatchStatusTitle" style="font-size:13px;color:#1E3A8A;">⚡ Lançamento em lote em andamento...</strong>
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="btnFilaPularItem" class="btn btn-outline btn-sm" onclick="pularItemLoteEsisla()" style="display:none;border-color:#F59E0B;color:#B45309;background:#FFFBEB;font-weight:800;">⏭️ Pular com Erro e Continuar</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="pararLoteEsisla()" style="border-color:#EF4444;color:#B91C1C;background:#FEF2F2;font-weight:800;">⏹️ Parar Lote</button>
+        </div>
+      </div>
+      <div style="height:8px;background:#DBEAFE;border-radius:999px;overflow:hidden;">
+        <div id="filaBatchBarFill" style="height:100%;width:0%;background:linear-gradient(90deg,#2563EB,#10B981);transition:width 0.35s ease;"></div>
+      </div>
+      <div id="filaBatchStatusDetail" style="font-size:11.5px;color:#475569;margin-top:5px;"></div>
+    </div>
+
+    <div id="filaEsislaListaBody" style="padding:16px 20px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:10px;background:#F1F5F9;">
+      <div style="text-align:center;padding:34px;color:#64748B;">Nenhuma ficha na fila ainda. Clique em <strong>+ Fila</strong> nos atendimentos finalizados ou em <strong>⚡ + Todos Finalizados</strong> acima.</div>
+    </div>
+
+    <div class="dialog-foot" style="padding:14px 20px;background:#fff;border-top:1px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" class="btn btn-outline" onclick="limparFilaLancamentoEsisla()" style="color:#DC2626;border-color:#FECACA;font-weight:700;">🗑️ Limpar Fila</button>
+        <button type="button" class="btn btn-outline" onclick="exportarResultadosEsislaCSV()" style="color:#047857;border-color:#A7F3D0;font-weight:700;">📊 Exportar Resultados CSV</button>
+      </div>
+      <button type="button" id="btnIniciarLoteEsisla" class="btn btn-primary" onclick="iniciarLancamentoEmLoteEsisla()" style="background:linear-gradient(135deg,#059669 0%,#10B981 100%);border:none;font-weight:900;padding:10px 22px;font-size:13.5px;box-shadow:0 4px 14px rgba(16,185,129,0.3);">
+        🚀 Iniciar Lançamento em Lote (0 aptas)
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="/gestao_atendimentos.js?v=2.3.0"></script>
 </body>
 </html>

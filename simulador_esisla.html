@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>eSisla - DPME (Simulador Completo de Testes)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #ECEFF3; color: #222; }
+    .sim-bar {
+      position: sticky; top: 0; z-index: 9000;
+      background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+      color: #F8FAFC; padding: 10px 16px;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+      border-bottom: 2px solid #00C95A; box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    }
+    .sim-bar-title { font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .sim-pill { background: #00C95A; color: #052E16; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 900; }
+    .sim-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sim-btn {
+      background: rgba(255,255,255,0.12); color: #F8FAFC; border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 7px; padding: 5px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .sim-btn:hover { background: rgba(255,255,255,0.22); }
+    .sim-btn.warn { background: #B45309; border-color: #F59E0B; }
+    .sim-btn.danger { background: #B91C1C; border-color: #F87171; }
+
+    /* Tela de Login fiel ao e-SISLA (Área Restrita) */
+    #screenLogin { max-width: 780px; margin: 22px auto 40px; background: #fff; border: 1px solid #CBD5E1; padding: 0 0 24px; }
+    .login-govbar { background: #000; color: #fff; padding: 8px 18px; font-weight: bold; font-size: 15px; }
+    .login-subtitle { background: #64748B; color: #fff; padding: 7px 18px; font-style: italic; font-weight: bold; font-size: 14px; }
+    .login-card {
+      max-width: 340px; margin: 28px auto 18px; background: linear-gradient(180deg, #B8BDC3 0%, #9FA5AC 100%);
+      border: 1px solid #7C848D; border-radius: 12px; padding: 16px 20px; color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    }
+    .login-card h2 { margin: 0 0 12px; font-size: 17px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.3); }
+    .login-row { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 12.5px; font-weight: bold; }
+    .login-row label { width: 58px; text-align: right; }
+    .login-docs {
+      max-width: 660px; margin: 16px auto 0; background: #F1F5F9; border: 1px solid #CBD5E1;
+      padding: 12px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 11.5px; color: #475569;
+    }
+
+    /* Shell Logado fiel ao e-SISLA */
+    #global { max-width: 980px; margin: 14px auto 40px; background: #fff; border: 1px solid #CBD5E1; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+    #header {
+      background: linear-gradient(90deg, #1E3A5F 0%, #2C5282 100%); color: #fff;
+      padding: 12px 18px; display: flex; justify-content: space-between; align-items: center;
+    }
+    #header h1 { margin: 0; font-size: 16px; }
+    #user p { margin: 0; font-size: 13px; }
+    .esisla-shell { display: grid; grid-template-columns: 205px 1fr; min-height: 580px; }
+    #sidebar { background: #F8FAFC; border-right: 1px solid #CBD5E1; padding: 10px; }
+    #menu h1 { background: #2B547E; color: #fff; font-size: 12px; padding: 6px 8px; margin: 10px 0 4px; }
+    #menu ul { list-style: none; margin: 0; padding: 0; }
+    #menu li { border-bottom: 1px solid #E2E8F0; }
+    #menu a { display: block; padding: 5px 8px; font-size: 12px; color: #1E3A8A; text-decoration: none; }
+    #menu a:hover { background: #E2E8F0; }
+    #content { padding: 18px 22px; }
+    #content h1, #content h2 { color: #2B547E; margin-top: 0; }
+    fieldset { border: 1px solid #CBD5E1; margin-bottom: 14px; padding: 12px 14px; border-radius: 3px; }
+    legend { font-weight: bold; color: #2B547E; font-size: 13px; padding: 0 6px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 8px; font-size: 12.5px; }
+    .row label { font-weight: 600; color: #334155; }
+    .cb-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; font-size: 12px; margin-bottom: 10px; }
+    input[type="text"], input[type="password"], select, textarea {
+      border: 1px solid #94A3B8; padding: 4px 6px; font-size: 12.5px; font-family: Arial, sans-serif;
+    }
+    input[readonly] { background: #F1F5F9; color: #334155; }
+    textarea { width: 100%; min-height: 76px; }
+    .botao { text-align: center; margin-top: 14px; }
+    .esisla-erro {
+      display: none; background: #FEF2F2; border: 1.5px solid #DC2626; color: #991B1B;
+      padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 13px; font-weight: bold;
+    }
+    .esisla-sucesso {
+      display: none; background: #ECFDF5; border: 1.5px solid #16A34A; color: #065F46;
+      padding: 12px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 13px; font-weight: bold;
+    }
+    #sessionBox {
+      position: fixed; top: 72px; left: 14px; background: #fff; border: 1px solid #ccc;
+      padding: 12px; border-radius: 8px; box-shadow: 2px 2px 10px rgba(0,0,0,0.12); z-index: 1000; text-align: center;
+    }
+    #timerCorpo { font-size: 20px; font-weight: bold; color: #e53935; }
+    #btnRenovarManual { margin-top: 6px; padding: 5px 10px; background: #43a047; color: #fff; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+    #pageOverlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 1000; display: none; }
+    #modalExpiracao {
+      display: none; position: fixed; z-index: 1001; left: 50%; top: 50%; transform: translate(-50%,-50%);
+      background: #fff; padding: 24px; border: 1px solid #ccc; box-shadow: 0 0 12px rgba(0,0,0,0.3); border-radius: 6px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="sim-bar">
+  <div class="sim-bar-title">
+    <span>🧪 Laboratório e-SISLA</span>
+    <span class="sim-pill">SIMULADOR COMPLETO</span>
+    <span id="simStatusLabel" style="font-size:11.5px;color:#CBD5E1;font-weight:500">Tela: Laudo Pericial</span>
+  </div>
+  <div class="sim-controls">
+    <button type="button" class="sim-btn" onclick="simGo('login')">🔐 Login / Expirada</button>
+    <button type="button" class="sim-btn" onclick="simGo('outra')">📄 Outra Tela</button>
+    <button type="button" class="sim-btn" onclick="simGo('home')">🏠 Perícias (Tipo)</button>
+    <button type="button" class="sim-btn" onclick="simGo('busca')">🔍 Busca Protocolo</button>
+    <button type="button" class="sim-btn" onclick="simGo('laudo', 'normal')">📋 Laudo Normal</button>
+    <button type="button" class="sim-btn warn" onclick="simGo('laudo', 'sobrep60')">⚠️ Sobreposição ≥60d</button>
+    <button type="button" class="sim-btn warn" onclick="simGo('laudo', 'sobrep15')">⛔ Sobreposição &lt;60d</button>
+    <button type="button" class="sim-btn danger" onclick="simToggleMedico()">👤 Trocar Médico</button>
+    <button type="button" class="sim-btn" onclick="simAbrirModalSessao()">⏱️ Expirar Sessão</button>
+  </div>
+</div>
+
+<!-- Box e Modal de Sessão reais do e-SISLA -->
+<div id="pageOverlay"></div>
+<div id="sessionBox">
+  <div style="font-size:12px;color:#555;">Sessão expira em:</div>
+  <div id="timerCorpo">27:13</div>
+  <button type="button" id="btnRenovarManual" onclick="simRenovarSessao()">Renovar Sessão</button>
+</div>
+<div id="modalExpiracao">
+  <p style="font-size:15px;margin-bottom:18px;">
+    Sua sessão está prestes a expirar. Deseja renová-la?<br>
+    <strong>Tempo restante para decidir: <span id="modalTimer">25</span> segundos</strong>
+  </p>
+  <div style="text-align:right;">
+    <button type="button" id="btnRenovar" onclick="simRenovarSessao()" style="margin-right:10px;padding:8px 15px;background:#1e88e5;color:#fff;border:none;border-radius:4px;cursor:pointer;">Renovar</button>
+    <button type="button" id="btnLogout" onclick="simGo('login')" style="padding:8px 15px;background:#e53935;color:#fff;border:none;border-radius:4px;cursor:pointer;">Sair</button>
+  </div>
+</div>
+
+<!-- TELA 1: LOGIN FIEL (Área Restrita - /eSisla/noauth/login/prepare.do) -->
+<div id="screenLogin" style="display:none;">
+  <div class="login-govbar">Gestão e Governo Digital — SP</div>
+  <div class="login-subtitle">Sistemas de Perícias Médicas do Estado — DPME</div>
+  <form id="formLoginEsisla" onsubmit="event.preventDefault(); simFazerLogin();">
+    <div class="login-card">
+      <h2>Área Restrita</h2>
+      <div class="login-row">
+        <label for="strCpf">CPF:</label>
+        <input type="text" id="strCpf" name="strCpf" maxlength="9" value="" placeholder="9 dígitos" style="width:140px">
+        <span>-</span>
+        <input type="text" id="strDigCpf" name="strDigCpf" maxlength="2" value="" placeholder="00" style="width:42px">
+      </div>
+      <div class="login-row">
+        <label for="strSenha">Senha:</label>
+        <input type="password" id="strSenha" name="strSenha" value="" style="width:194px">
+      </div>
+      <div style="text-align:center;margin-top:14px;">
+        <input type="submit" id="btnEntrarLogin" value="Entrar" style="padding:5px 20px;font-weight:bold;cursor:pointer;">
+      </div>
+      <div id="loginErroMsg" style="display:none;margin-top:10px;background:#FEE2E2;color:#991B1B;padding:6px 8px;border-radius:6px;font-size:11.5px;font-weight:bold;"></div>
+    </div>
+  </form>
+  <div class="login-docs">
+    <div><strong>Legislação</strong><br>• Lei nº 10.261, de 28/10/1968<br>• Decreto nº 69.234, de 23/12/2024<br>• Resolução SGGD 24 e 25/2024</div>
+    <div><strong>Outros Documentos</strong><br>• Portaria DPME 001/2025<br>• Comunicados DPME 002, 003 e 004/2025</div>
+  </div>
+</div>
+
+<!-- SHELL LOGADO COMPLETO DO E-SISLA -->
+<div id="global">
+  <div id="header">
+    <h1>Sistemas de Perícias Médicas do Estado — DPME (Simulador)</h1>
+    <div id="user">
+      <p><strong>Usuário:</strong>&nbsp;<span id="simUsuarioNome">PATRICIA NALIN DE LUCENA</span></p>
+    </div>
+  </div>
+
+  <div class="esisla-shell">
+    <div id="sidebar">
+      <div id="menu">
+        <h1>Resultado</h1>
+        <ul>
+          <li><a href="/eSisla/esisla/eSislaPericiaInicial.do" onclick="event.preventDefault(); simGo('home');">Perícias</a></li>
+          <li><a href="/eSisla/esisla/ingressoResultadoEntrada.do" onclick="event.preventDefault(); simGo('outra');">Ingresso</a></li>
+        </ul>
+        <h1>Pré-Avaliação PCD</h1>
+        <ul>
+          <li><a href="/eSisla/esisla/ingressoPCDEntrance.do?tpIngresso=35" onclick="event.preventDefault(); simGo('outra');">Resultado Pré-Avaliação PCD</a></li>
+          <li><a href="/eSisla/esisla/ingressoCompIfbrmEntrance.do?tpIngresso=35" onclick="event.preventDefault(); simGo('outra');">Compatibilidade PCD</a></li>
+        </ul>
+        <h1>Readaptação</h1>
+        <ul>
+          <li><a href="/eSisla/esisla/entradaReadaptacao.do" onclick="event.preventDefault(); simGo('outra');">Inconclusivo</a></li>
+        </ul>
+        <h1>Consulta</h1>
+        <ul>
+          <li><a href="/eSisla/esisla/argumento/consulta/historico/inicio.do" onclick="event.preventDefault(); simGo('outra');">Histórico</a></li>
+          <li><a href="/eSisla/esisla/pericia/resultado/licenca.do" onclick="event.preventDefault(); simGo('busca');">Perícia Licença</a></li>
+          <li><a href="/eSisla/esisla/pericias/realizadas/prepare.do" onclick="event.preventDefault(); simGo('outra');">Perícias Realizadas</a></li>
+        </ul>
+        <h1>Anexar Arquivos</h1>
+        <ul>
+          <li><a href="/eSisla/esisla/eSislaInicioDigitalizacao.do" onclick="event.preventDefault(); simGo('outra');">Anexar Documento</a></li>
+        </ul>
+        <h1>Configuração</h1>
+        <ul>
+          <li><a href="/eSisla/esisla/alterarSenha.do" onclick="event.preventDefault(); simGo('outra');">Alterar Senha</a></li>
+          <li><a href="/eSisla/noauth/login/prepare.do" id="linkSairEsisla" onclick="event.preventDefault(); simGo('login');"><strong>Sair</strong></a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div id="content">
+      <div id="esislaErroBox" class="esisla-erro"></div>
+      <div id="esislaSucessoBox" class="esisla-sucesso"></div>
+
+      <!-- TELA GENÉRICA (Ex.: Consulta / Histórico / Outra Tela) -->
+      <div id="screenOutra" style="display:none;">
+        <h1>Consulta — Perícias Realizadas</h1>
+        <p style="font-size:13px;color:#475569;">Esta tela simula estar em outra seção qualquer do e-SISLA. A extensão detecta automaticamente e navega (ou reinicia pelo login se necessário) para <strong>Perícias → Tipo Perícia → Protocolo → Laudo</strong>.</p>
+      </div>
+
+      <!-- TELA 2: PERÍCIAS / SELEÇÃO DE TIPO DE PERÍCIA -->
+      <div id="screenHome" style="display:none;">
+        <form name="RegistrarGuiaForm" method="post" onsubmit="event.preventDefault(); buscar();">
+          <h1>Perícias</h1>
+          <p>
+            <label for="tipoPericia">Tipo Perícia:</label>
+            <select name="tipoPericia" id="tipoPericia">
+              <option value="">-- SELECIONAR --</option>
+              <option value="1">LICENÇA</option>
+              <option value="10">RECONSIDERAÇÃO</option>
+              <option value="15">RECURSO LTS</option>
+              <option value="GPM-RE">READAPTAÇÃO</option>
+              <option value="GPM-AP">APOSENTADORIA</option>
+              <option value="GPM-CL">CAPACIDADE LABORATIVA</option>
+              <option value="GPM-JM">JM CAP LABORATIVA</option>
+            </select>
+          </p>
+          <p class="botao">
+            <a href="javascript:void(0)" id="linkBuscarTipo" onclick="event.preventDefault(); buscar();">
+              <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='28'><rect width='90' height='28' rx='4' fill='%232B547E'/><text x='45' y='19' font-size='13' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>Buscar</text></svg>" alt="Buscar" title="Buscar" data-src="/eSisla/imagens/btn_Buscar.gif">
+            </a>
+          </p>
+        </form>
+      </div>
+
+      <!-- TELA 3: BUSCA DE PROTOCOLO -->
+      <div id="screenBusca" style="display:none;">
+        <h1 id="simBuscaTitulo">Registrar Resultado de Perícia — LICENÇA</h1>
+        <form onsubmit="event.preventDefault(); simBuscarProtocolo();">
+          <div class="row">
+            <label for="strProtocolo">Protocolo:</label>
+            <input type="text" id="strProtocolo" name="strProtocolo" value="" style="width:200px">
+            <input type="image" id="btnBuscarProto" title="Buscar" alt="Buscar"
+              src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='80' height='26'><rect width='80' height='26' rx='4' fill='%232B547E'/><text x='40' y='17' font-size='12' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>Buscar</text></svg>"
+              onclick="event.preventDefault(); simBuscarProtocolo();">
+          </div>
+        </form>
+      </div>
+
+      <!-- TELA 4: REGISTRAR RESULTADO DE PERÍCIA (LAUDO COMPLETO) -->
+      <div id="screenLaudo">
+        <h2 style="text-align:center;">Registrar Resultado de Perícia</h2>
+        <div style="text-align:center;font-weight:bold;margin-bottom:12px;">
+          Protocolo: <span id="simProtoTexto">954499001</span> · <span id="simTipoPericiaBadge" style="color:#2B547E;">LICENÇA</span>
+        </div>
+
+        <fieldset>
+          <legend>Dados Pessoais</legend>
+          <div class="row">
+            <label>CPF:</label><input type="text" readonly value="111222333" style="width:110px"> - <input type="text" readonly value="44" style="width:36px">
+            <label>RG:</label><input type="text" readonly value="12345678" style="width:110px">
+          </div>
+          <div class="row">
+            <label>Nome Completo:</label><input type="text" id="simNomeCompleto" readonly value="SERVIDORA TESTE SIMULADA" style="width:360px">
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Dados Funcionais</legend>
+          <div class="row">
+            <label>Cargo:</label><input type="text" readonly value="PROFESSOR EDUCACAO BASICA II" style="width:300px">
+          </div>
+          <div class="row">
+            <label>Readaptado:</label>
+            <input type="radio" name="simReadap" value="S" checked disabled> Sim
+            <input type="radio" name="simReadap" value="N" disabled> Não
+            <label>Readaptação CID1:</label><input type="text" readonly value="F32" style="width:70px">
+            <label>Data:</label><input type="text" readonly value="31/03/2026" style="width:95px">
+          </div>
+          <div class="row" id="blocoUltimaLicenca">
+            <label>Última Licença:</label><input type="text" id="simUltLicDias" readonly value="15" style="width:50px">
+            <label>CID:</label><input type="text" id="simUltLicCid" readonly value="M54" style="width:65px">
+            <label>Início:</label><input type="text" id="simUltLicIni" readonly value="01/01/2025" style="width:95px">
+            <label>Fim:</label><input type="text" id="simUltLicFim" name="dtFimUltimaLicenca" readonly value="15/01/2025" style="width:95px">
+          </div>
+        </fieldset>
+
+        <div class="row" style="justify-content:space-between;background:#F8FAFC;border:1px solid #CBD5E1;padding:8px 12px;margin-bottom:12px;">
+          <label><input type="checkbox" id="chkPrejudicado"> Prejudicado por não comparecimento</label>
+          <button type="button" onclick="alert('Histórico de licenças anteriores simulado.')">Visualizar Histórico</button>
+        </div>
+
+        <div id="blocoGeral">
+          <fieldset>
+            <legend>(*) Queixa e Duração:</legend>
+            <textarea name="voMedico.parRlCat" id="voMedico.parRlCat"></textarea>
+          </fieldset>
+          <fieldset>
+            <legend>Antecedentes Mórbidos:</legend>
+            <textarea name="voMedico.parRlAp" id="voMedico.parRlAp"></textarea>
+          </fieldset>
+          <fieldset>
+            <legend>Atestado/Relatório/Exames Complementares (Tipo-Data-Resultado):</legend>
+            <textarea name="voMedico.parRlHda" id="voMedico.parRlHda"></textarea>
+            <div class="row" style="margin-top:8px;">
+              <label>(*) Médico Assistente CRM:</label><input type="text" name="voResult.numCrm" value="22536" style="width:90px">
+              <input type="text" name="voResult.strNomeMedico" value="DR. MEDICO ASSISTENTE TESTE" style="width:260px">
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>(*) Pressão Arterial / Biotipo</legend>
+            <div class="row">
+              <label>Sistólica (mmHg):</label><input type="text" name="voMedico.lgPressArterialMax" id="sistolicaPressao" style="width:60px">
+              <label>Diastólica (mmHg):</label><input type="text" name="voMedico.lgPressArterialMin" id="diastolicaPressao" style="width:60px">
+              <label>Pulso (bpm):</label><input type="text" name="voMedico.lgPulsacao" id="pulsoPressao" style="width:60px">
+              <label>Altura (m):</label><input type="text" name="voMedico.lgAltura" id="alturaBiotipo" style="width:60px" onchange="calcularIMC()">
+              <label>Peso (kg):</label><input type="text" name="voMedico.lgPeso" id="pesoBiotipo" style="width:60px" onchange="calcularIMC()">
+              <label>IMC:</label><input type="text" id="imcBiotipo" readonly style="width:60px">
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>(*) Exame Físico Geral / Alterações Clínicas</legend>
+            <div class="cb-grid">
+              <label><input type="checkbox" id="idParEdtcspf" name="voMedico.parEdtcspf"> Exame Físico Geral</label>
+              <label><input type="checkbox" id="idParEdAc" name="voMedico.parEdAc"> Ap. Cardiovascular</label>
+              <label><input type="checkbox" id="idParEdAr" name="voMedico.parEdAr"> Ap. Respiratório</label>
+              <label><input type="checkbox" id="idParEdAHp" name="voMedico.parEdAHp"> Ap. Hemolinfopoiético</label>
+              <label><input type="checkbox" id="idParEdAd" name="voMedico.parEdAd"> Ap. Digestivo</label>
+              <label><input type="checkbox" id="idParEdAgu" name="voMedico.parEdAgu"> Ap. Geniturinário</label>
+              <label><input type="checkbox" id="idParEdAoal" name="voMedico.parEdAoal"> Ap. Osteomuscular</label>
+              <label><input type="checkbox" id="idParEdAe" name="voMedico.parEdAe"> Sistema Endócrino</label>
+              <label><input type="checkbox" id="idParEdSn" name="voMedico.parEdSn"> Sistema Nervoso</label>
+              <label><input type="checkbox" id="idParEdOs" name="voMedico.parEdOs"> Órgãos dos Sentidos</label>
+              <label><input type="checkbox" id="idParEdEm" name="voMedico.parEdEm"> Exame Mental</label>
+              <label><input type="checkbox" id="idParEdOutro" name="voMedico.parEdOutro"> Outros</label>
+            </div>
+            <textarea name="voMedico.parRlExApres" id="idExameApres" placeholder="Exame Físico Geral e Alterações Clínicas"></textarea>
+          </fieldset>
+          <fieldset>
+            <legend>(*) Descrição da(s) Limitação(ções) Física(s) e/ou Mental(is) encontrada(s)</legend>
+            <textarea name="voMedico.parRlReqExComp" id="voMedico.parRlReqExComp" placeholder="Limitações Encontradas"></textarea>
+          </fieldset>
+          <fieldset>
+            <legend>(*) Resposta aos quesitos</legend>
+            <div class="row">1) Há doença(s) ou sequela(s) de doença(s) prévia(s)?
+              <label><input type="radio" id="idFl_d_prevS" name="fl_d_prev" value="S"> Sim</label>
+              <label><input type="radio" id="idFl_d_prevN" name="fl_d_prev" value="N"> Não</label>
+            </div>
+            <div class="row">2) A(s) doença(s) gera(m) limitação(ões)?
+              <label><input type="radio" id="idFl_limitS" name="fl_limit" value="S"> Sim</label>
+              <label><input type="radio" id="idFl_limitN" name="fl_limit" value="N"> Não</label>
+            </div>
+            <div class="row">3) A(s) limitação(ões) impede(m) atividades do rol?
+              <label><input type="radio" id="idFl_impedS" name="fl_imped" value="S"> Sim</label>
+              <label><input type="radio" id="idFl_impedN" name="fl_imped" value="N"> Não</label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>(*) Parecer Médico</legend>
+            <div class="row" style="justify-content:center;">
+              <label><input type="radio" id="flPfinalF" name="voResult.voParecerFinal.flPfinal" value="F"> Favorável</label>
+              <label><input type="radio" id="flPfinalC" name="voResult.voParecerFinal.flPfinal" value="C"> Contrário</label>
+            </div>
+            <div id="blocoFavoravel">
+              <div class="row">
+                <label>Nº Dias:</label><input type="text" name="voResult.voParecerFinal.qtDiasPm" id="qtDiasPm" value="" style="width:70px">
+                <label>Data Início:</label><input type="text" name="voResult.voParecerFinal.dtIniPm" id="dtIniPm" value="" style="width:110px"> (dd/mm/aaaa)
+              </div>
+            </div>
+            <div class="row">
+              <label>CID 10:</label><input type="text" name="voResult.voParecerFinal.cdCidPm" style="width:70px">
+              <label>Descrição:</label><input type="text" name="voResult.voParecerFinal.nmCidPm" style="width:280px">
+            </div>
+            <div class="row">
+              <label>CID 10:</label><input type="text" name="voResult.voParecerFinal.cdCid2Pm" style="width:70px">
+              <label>Descrição:</label><input type="text" name="voResult.voParecerFinal.nmCid2Pm" style="width:280px">
+            </div>
+            <div class="row" style="margin-top:10px;justify-content:space-around;">
+              <span>Médico Perito: <strong id="simMedicoPeritoRodape">PATRICIA NALIN DE LUCENA</strong></span>
+              <span>CRM: <strong id="simCrmRodape">145669</strong></span>
+            </div>
+          </fieldset>
+          <fieldset id="blocoJustificativa">
+            <legend>(*) Justificativa da conclusão da Perícia Médica:</legend>
+            <textarea id="justificaPericia" name="voMedico.parRlComp"></textarea>
+          </fieldset>
+          <p class="botao">
+            <input type="image" name="" id="btnConcluirPericiaSim"
+              data-real-src="/eSisla/imagens/btn_Concluir_Pericia.gif"
+              src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='130' height='30'><rect width='130' height='30' rx='4' fill='%23E2E8F0' stroke='%2364748B'/><text x='65' y='20' font-size='12' font-family='Arial' font-weight='bold' fill='%230F172A' text-anchor='middle'>Concluir Perícia</text></svg>"
+              onclick="return compareDataInicio()" title="Atualiza os dados do servidor" autocomplete="off">
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let simOutroMedico = false;
+
+  function parseBrDate(str) {
+    const m = String(str || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!m) return null;
+    return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+  }
+
+  function calcularIMC() {
+    const a = parseFloat(String(document.getElementById('alturaBiotipo')?.value || '').replace(',', '.'));
+    const p = parseFloat(String(document.getElementById('pesoBiotipo')?.value || '').replace(',', '.'));
+    const el = document.getElementById('imcBiotipo');
+    if (el && a > 0.5 && p > 10) el.value = (p / (a * a)).toFixed(1).replace('.', ',');
+  }
+
+  function simFazerLogin() {
+    const cpf = (document.getElementById('strCpf').value || '').replace(/\D/g, '');
+    const dig = (document.getElementById('strDigCpf').value || '').replace(/\D/g, '');
+    const senha = (document.getElementById('strSenha').value || '').trim();
+    const errEl = document.getElementById('loginErroMsg');
+    if (!cpf || !senha) {
+      errEl.textContent = 'Informe CPF e Senha para entrar no e-SISLA.';
+      errEl.style.display = 'block';
+      return;
+    }
+    errEl.style.display = 'none';
+    const nomeHint = document.getElementById('strCpf').dataset.medicoNome || (simOutroMedico ? 'CARLOS EDUARDO PEREIRA' : 'PATRICIA NALIN DE LUCENA');
+    document.getElementById('simUsuarioNome').textContent = nomeHint.toUpperCase();
+    document.getElementById('simMedicoPeritoRodape').textContent = nomeHint.toUpperCase();
+    simOutroMedico = false;
+    simGo('home');
+  }
+
+  function buscar() {
+    const sel = document.getElementById('tipoPericia');
+    const tipo = sel.value;
+    if (!tipo) {
+      alert('É necessario selecionar o tipo de Perícia.');
+      return;
+    }
+    const lblTxt = sel.options[sel.selectedIndex]?.text || 'LICENÇA';
+    document.getElementById('simBuscaTitulo').textContent = 'Registrar Resultado de Perícia — ' + lblTxt;
+    document.getElementById('simTipoPericiaBadge').textContent = lblTxt;
+    simGo('busca');
+  }
+
+  function simBuscarProtocolo() {
+    const p = (document.getElementById('strProtocolo').value || '').trim() || '954499001';
+    document.getElementById('simProtoTexto').textContent = p;
+    simGo('laudo', 'normal');
+  }
+
+  function simGo(screen, preset) {
+    document.getElementById('esislaErroBox').style.display = 'none';
+    document.getElementById('esislaSucessoBox').style.display = 'none';
+    document.getElementById('screenLogin').style.display = screen === 'login' ? 'block' : 'none';
+    document.getElementById('global').style.display = screen === 'login' ? 'none' : 'block';
+    document.getElementById('sessionBox').style.display = screen === 'login' ? 'none' : 'block';
+    document.getElementById('screenOutra').style.display = screen === 'outra' ? 'block' : 'none';
+    document.getElementById('screenHome').style.display = screen === 'home' ? 'block' : 'none';
+    document.getElementById('screenBusca').style.display = screen === 'busca' ? 'block' : 'none';
+    document.getElementById('screenLaudo').style.display = screen === 'laudo' ? 'block' : 'none';
+
+    const lbl = document.getElementById('simStatusLabel');
+    if (screen === 'login') lbl.textContent = 'Tela: Login (Área Restrita / Sessão Expirada)';
+    else if (screen === 'outra') lbl.textContent = 'Tela: Outra Seção do e-SISLA (Consulta)';
+    else if (screen === 'home') lbl.textContent = 'Tela: Perícias / Tipo Perícia';
+    else if (screen === 'busca') lbl.textContent = 'Tela: Busca de Protocolo (#strProtocolo)';
+    else if (screen === 'laudo') {
+      if (preset === 'sobrep60') {
+        document.getElementById('simUltLicFim').value = '04/12/2026';
+        document.getElementById('dtIniPm').value = '04/12/2026';
+        document.getElementById('qtDiasPm').value = '60';
+        document.getElementById('flPfinalF').checked = true;
+        lbl.textContent = 'Tela: Laudo (Sobreposição ≥ 60 dias — Últ. Lic. Fim 04/12/2026)';
+      } else if (preset === 'sobrep15') {
+        document.getElementById('simUltLicFim').value = '04/12/2026';
+        document.getElementById('dtIniPm').value = '04/12/2026';
+        document.getElementById('qtDiasPm').value = '15';
+        document.getElementById('flPfinalF').checked = true;
+        lbl.textContent = 'Tela: Laudo (Sobreposição < 60 dias — Últ. Lic. Fim 04/12/2026)';
+      } else {
+        document.getElementById('simUltLicIni').value = '01/01/2025';
+        document.getElementById('simUltLicFim').value = '15/01/2025';
+        lbl.textContent = 'Tela: Laudo Normal (sem sobreposição)';
+      }
+    }
+  }
+
+  function simToggleMedico() {
+    simOutroMedico = !simOutroMedico;
+    const nome = simOutroMedico ? 'CARLOS EDUARDO PEREIRA' : 'PATRICIA NALIN DE LUCENA';
+    const crm = simOutroMedico ? '99887' : '145669';
+    document.getElementById('simUsuarioNome').textContent = nome;
+    document.getElementById('simMedicoPeritoRodape').textContent = nome;
+    document.getElementById('simCrmRodape').textContent = crm;
+  }
+
+  function simAbrirModalSessao() {
+    document.getElementById('pageOverlay').style.display = 'block';
+    document.getElementById('modalExpiracao').style.display = 'block';
+    document.getElementById('timerCorpo').textContent = '00:25';
+  }
+
+  function simRenovarSessao() {
+    document.getElementById('pageOverlay').style.display = 'none';
+    document.getElementById('modalExpiracao').style.display = 'none';
+    document.getElementById('timerCorpo').textContent = '30:00';
+  }
+
+  function compareDataInicio() {
+    const erro = document.getElementById('esislaErroBox');
+    const ok = document.getElementById('esislaSucessoBox');
+    erro.style.display = 'none';
+    ok.style.display = 'none';
+
+    const queixa = (document.getElementById('voMedico.parRlCat')?.value || '').trim();
+    const just = (document.getElementById('justificaPericia')?.value || '').trim();
+    if (!queixa || !just) {
+      erro.textContent = 'Erro de validação: preencha os campos obrigatórios (*) Queixa e Duração e Justificativa.';
+      erro.style.display = 'block';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return false;
+    }
+
+    const isFav = document.getElementById('flPfinalF').checked;
+    const dtIni = parseBrDate(document.getElementById('dtIniPm').value);
+    const dtFimUlt = parseBrDate(document.getElementById('simUltLicFim').value);
+
+    if (isFav && dtIni && dtFimUlt && dtIni <= dtFimUlt) {
+      erro.textContent = 'Não foi possível concluir a perícia: existe sobreposição de datas com licença vigente encerrada em ' + document.getElementById('simUltLicFim').value + '.';
+      erro.style.display = 'block';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return false;
+    }
+
+    ok.textContent = '✅ Perícia concluída com sucesso no Simulador e-SISLA! Protocolo ' + document.getElementById('simProtoTexto').textContent + ' atualizado.';
+    ok.style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return false;
+  }
+</script>
+</body>
+</html>

@@ -671,8 +671,115 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // =========================================================
+  // CONFIGURAÇÕES: EXPORTAR RESULTADOS CSV + AUTO-LOGIN LOCAL
+  // =========================================================
+  const extResultadosCount = document.getElementById('extResultadosCount');
+  const btnExtExportarResultadosCsv = document.getElementById('btnExtExportarResultadosCsv');
+  const btnExtLimparResultados = document.getElementById('btnExtLimparResultados');
+  const cfgMedNome = document.getElementById('cfgMedNome');
+  const cfgMedCpf = document.getElementById('cfgMedCpf');
+  const cfgMedSenha = document.getElementById('cfgMedSenha');
+  const btnCfgSalvarCredencial = document.getElementById('btnCfgSalvarCredencial');
+  const cfgCredenciaisLista = document.getElementById('cfgCredenciaisLista');
+
+  function carregarResultadosECredenciais() {
+    chrome.runtime.sendMessage({ action: 'OBTER_RESULTADOS_ESISLA' }, (res) => {
+      const qtd = Array.isArray(res?.resultados) ? res.resultados.length : 0;
+      if (extResultadosCount) extResultadosCount.textContent = `${qtd} registro(s)`;
+    });
+    chrome.runtime.sendMessage({ action: 'OBTER_CREDENCIAIS_MEDICO' }, (res) => {
+      const list = Array.isArray(res?.credenciais) ? res.credenciais : [];
+      if (!cfgCredenciaisLista) return;
+      if (!list.length) {
+        cfgCredenciaisLista.innerHTML = '<span style="opacity:0.7;">Nenhum perfil salvo neste computador.</span>';
+        return;
+      }
+      cfgCredenciaisLista.innerHTML = list.map(c => `
+        <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,0.7);padding:4px 8px;border-radius:6px;border:1px solid #E2E8F0;">
+          <span><strong>${String(c.nome).replace(/</g, '&lt;')}</strong> · CPF ***${String(c.cpf).slice(-4)}</span>
+          <button type="button" data-del-cpf="${c.cpf}" style="background:none;border:none;color:#DC2626;cursor:pointer;font-weight:800;">✕</button>
+        </div>
+      `).join('');
+      cfgCredenciaisLista.querySelectorAll('[data-del-cpf]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          chrome.runtime.sendMessage({ action: 'REMOVER_CREDENCIAL_MEDICO', cpf: btn.dataset.delCpf }, () => {
+            showToast('info', 'Perfil removido.');
+            carregarResultadosECredenciais();
+          });
+        });
+      });
+    });
+  }
+
+  if (btnCfgSalvarCredencial) {
+    btnCfgSalvarCredencial.addEventListener('click', () => {
+      chrome.runtime.sendMessage({
+        action: 'SALVAR_CREDENCIAL_MEDICO',
+        nome: cfgMedNome?.value || '',
+        cpf: cfgMedCpf?.value || '',
+        senha: cfgMedSenha?.value || ''
+      }, (res) => {
+        if (res?.status === 'ok') {
+          if (cfgMedNome) cfgMedNome.value = '';
+          if (cfgMedCpf) cfgMedCpf.value = '';
+          if (cfgMedSenha) cfgMedSenha.value = '';
+          showToast('success', 'Perfil de auto-login salvo localmente!');
+          carregarResultadosECredenciais();
+        } else {
+          showToast('error', res?.message || 'Preencha Nome, CPF (11 dígitos) e Senha.');
+        }
+      });
+    });
+  }
+
+  if (btnExtExportarResultadosCsv) {
+    btnExtExportarResultadosCsv.addEventListener('click', () => {
+      chrome.runtime.sendMessage({ action: 'OBTER_RESULTADOS_ESISLA' }, (res) => {
+        const rows = Array.isArray(res?.resultados) ? res.resultados : [];
+        if (!rows.length) {
+          showToast('info', 'Nenhum resultado lançado no e-SISLA registrado ainda.');
+          return;
+        }
+        const cols = [
+          'data_hora', 'protocolo', 'servidor', 'medico_perito', 'crm', 'tipo_pericia',
+          'parecer_final', 'dias_concedidos', 'data_inicio', 'cid_primario', 'cid_primario_desc',
+          'cid_secundario', 'cid_secundario_desc', 'sobreposicao_ajuste', 'status', 'queixa_resumo', 'justificativa'
+        ];
+        const header = [
+          'Data/Hora', 'Protocolo', 'Colaborador', 'Médico Perito', 'CRM', 'Tipo Perícia',
+          'Parecer Final', 'Dias Concedidos', 'Data Início', 'CID 1', 'Descrição CID 1',
+          'CID 2', 'Descrição CID 2', 'Ajuste Sobreposição', 'Status', 'Queixa (Resumo)', 'Justificativa'
+        ];
+        const escCsv = (v) => '"' + String(v ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
+        const csvLines = [header.map(escCsv).join(';')];
+        rows.forEach(r => csvLines.push(cols.map(k => escCsv(r[k])).join(';')));
+        const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `resultados_esisla_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('success', `${rows.length} resultado(s) exportado(s) em CSV!`);
+      });
+    });
+  }
+
+  if (btnExtLimparResultados) {
+    btnExtLimparResultados.addEventListener('click', () => {
+      chrome.runtime.sendMessage({ action: 'LIMPAR_RESULTADOS_ESISLA' }, () => {
+        showToast('info', 'Histórico de resultados limpo.');
+        carregarResultadosECredenciais();
+      });
+    });
+  }
+
   carregarDoStorage();
   carregarLogAtividades();
   atualizarStatusAbaAtiva();
+  carregarResultadosECredenciais();
 });
 

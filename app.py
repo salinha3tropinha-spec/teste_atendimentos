@@ -5425,6 +5425,13 @@ def gestao_html():
     response.add_etag()
     return response
 
+@app.get("/simulador-esisla")
+@app.get("/simulador_esisla.html")
+def simulador_esisla_html():
+    response = send_from_directory(BASE_DIR, "simulador_esisla.html")
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
 @app.get("/gestao-medicos")
 @app.get("/gestao-medicos.html")
 @app.get("/gestao_medicos.html")
@@ -9567,6 +9574,143 @@ def api_ai_refinar_ficha_esisla():
     except Exception as exc:
         app.logger.error("Erro ao refinar ficha e-SISLA com IA: %s", exc)
         return _error("AI_ERROR", f"Falha ao reestruturar ficha com IA: {str(exc)}", True, 500)
+
+
+@app.post("/api/ai/auditar-lote-esisla")
+def api_ai_auditar_lote_esisla():
+    """Auditoria pré-voo determinística DPME para a Fila de Lançamento em Lote no e-SISLA.
+    Verifica integridade obrigatória (protocolo, CID, data, parecer, ficha) e aplica auditar_ficha_esisla,
+    destacando fichas ruins ou errôneas antes de qualquer envio ao portal oficial.
+    """
+    profile, _token = _authenticate_request()
+    if AUTH_REQUIRED and not profile:
+        return _error("UNAUTHORIZED", "Sessão expirada ou não autenticada.", False, 401)
+
+    body = request.get_json(silent=True) or {}
+    itens = body.get("itens")
+    if not isinstance(itens, list):
+        return _error("INVALID_PAYLOAD", "Campo 'itens' deve ser uma lista.", False, 400)
+
+    resultados = []
+    cnt_aptas = 0
+    cnt_atencao = 0
+    cnt_bloqueadas = 0
+
+    for raw_item in itens[:100]:
+        if not isinstance(raw_item, dict):
+            continue
+        item_id = str(raw_item.get("id") or raw_item.get("atendimento") or "").strip()
+        proto = str(raw_item.get("protocolo") or raw_item.get("atendimento") or item_id).strip()
+        payload = raw_item.get("payload") if isinstance(raw_item.get("payload"), dict) else raw_item
+        aux_p = payload.get("aux") if isinstance(payload.get("aux"), dict) else {}
+        ficha_txt = str(raw_item.get("ficha_esisla") or payload.get("ficha_esisla") or aux_p.get("fichaEsisla") or "").strip()
+
+        # Fichas editadas diretamente na fila pelo ADM já foram auditadas manualmente -> auditoria automática nula/dispensada
+        adm_auditado = bool(
+            raw_item.get("fila_adm_auditado")
+            or payload.get("fila_adm_auditado")
+            or aux_p.get("filaAdmAuditado")
+        )
+        forcar_reaudit = bool(raw_item.get("forcar_reauditoria"))
+        if adm_auditado and not forcar_reaudit:
+            adm_por = str(
+                raw_item.get("fila_adm_auditado_por")
+                or payload.get("fila_adm_auditado_por")
+                or aux_p.get("filaAdmAuditadoPor")
+                or "ADM"
+            ).strip()
+            adm_em = str(
+                raw_item.get("fila_adm_auditado_em")
+                or payload.get("fila_adm_auditado_em")
+                or aux_p.get("filaAdmAuditadoEm")
+                or ""
+            ).strip()
+            cnt_aptas += 1
+            resultados.append({
+                "id": item_id,
+                "protocolo": proto,
+                "status_fila": "APTA",
+                "score": None,
+                "auditoria_nula": True,
+                "auditado_adm": True,
+                "auditado_adm_por": adm_por,
+                "auditado_adm_em": adm_em,
+                "erros_estruturais": [],
+                "criticos": [],
+                "alertas": [],
+                "resumo_motivo": f"Editada e auditada pelo ADM ({adm_por}) — auditoria automática dispensada.",
+            })
+            continue
+
+        erros_estruturais = []
+        alertas_extras = []
+
+        proto_digits = re.sub(r"\D", "", proto)
+        if len(proto_digits) < 5:
+            erros_estruturais.append("Protocolo e-SISLA ausente ou inválido (necessário número de protocolo oficial).")
+
+        cid_val = str(raw_item.get("cid") or payload.get("cid") or aux_p.get("cid") or "").strip().upper()
+        if not cid_val or not re.match(r"^[A-Z]\d{2}(?:\.\d{1,2})?$", cid_val.replace(" ", "")):
+            erros_estruturais.append(f"CID-10 principal ausente ou mal formatado ({cid_val or 'vazio'}).")
+
+        dt_doc = str(raw_item.get("data_documento") or payload.get("dataDocumento") or aux_p.get("dataDocumento") or "").strip()
+        if not dt_doc:
+            erros_estruturais.append("Data de início / emissão do atestado não informada.")
+
+        parecer_val = str(raw_item.get("parecer") or payload.get("parecer") or aux_p.get("parecer") or "").strip().upper()
+        if "FAV" not in parecer_val and "CONT" not in parecer_val:
+            erros_estruturais.append("Parecer médico (FAVORÁVEL ou CONTRÁRIO) não definido.")
+
+        dias_raw = str(raw_item.get("dias") or payload.get("diasSolicitados") or aux_p.get("diasSolicitados") or "").strip()
+        dias_num = int(re.search(r"\d+", dias_raw).group(0)) if re.search(r"\d+", dias_raw) else 0
+        if "FAV" in parecer_val and dias_num <= 0:
+            erros_estruturais.append("Parecer FAVORÁVEL sem quantidade válida de dias (> 0).")
+
+        status_wf = str(raw_item.get("status") or payload.get("workflowStatus") or "").strip().upper()
+        if status_wf and status_wf not in ("FINALIZADO", "ARQUIVADO"):
+            erros_estruturais.append(f"Atendimento ainda não finalizado (status atual: {status_wf}).")
+
+        if not ficha_txt or len(ficha_txt) < 80:
+            erros_estruturais.append("Ficha e-SISLA ainda não foi gerada/salva (clique em 'Abrir / Corrigir' para gerar).")
+            audit = {"score": 0, "status": "REVISAR", "criticos": [], "alertas": [], "metricas_campos": {}}
+        else:
+            audit = auditar_ficha_esisla(ficha_txt, payload)
+
+        criticos = list(audit.get("criticos") or [])
+        alertas = list(audit.get("alertas") or []) + alertas_extras
+        score = int(audit.get("score") or 0)
+
+        if erros_estruturais or criticos or score < 75:
+            status_fila = "BLOQUEADA"
+            cnt_bloqueadas += 1
+        elif score < 90 or len(alertas) > 0:
+            status_fila = "ATENCAO"
+            cnt_atencao += 1
+        else:
+            status_fila = "APTA"
+            cnt_aptas += 1
+
+        motivos_topo = erros_estruturais + criticos + alertas
+        resultados.append({
+            "id": item_id,
+            "protocolo": proto,
+            "status_fila": status_fila,
+            "score": score,
+            "erros_estruturais": erros_estruturais,
+            "criticos": criticos,
+            "alertas": alertas,
+            "resumo_motivo": motivos_topo[0] if motivos_topo else "Ficha validada dentro dos padrões DPME.",
+        })
+
+    return _ok({
+        "resultados": resultados,
+        "resumo": {
+            "total": len(resultados),
+            "aptas": cnt_aptas,
+            "atencao": cnt_atencao,
+            "bloqueadas": cnt_bloqueadas,
+        },
+    })
 
 @app.post("/api/ai/transcrever-atendimento")
 def api_ai_transcrever_atendimento():
@@ -14925,6 +15069,9 @@ def api_list_atendimentos():
             "esisla_lancado": bool(payload.get("esisla_lancado") or aux.get("esislaLancado")),
             "esisla_lancado_em": payload.get("esisla_lancado_em") or aux.get("esislaLancadoEm") or "",
             "esisla_lancado_por": payload.get("esisla_lancado_por") or aux.get("esislaLancadoPor") or "",
+            "fila_adm_auditado": bool(payload.get("fila_adm_auditado") or aux.get("filaAdmAuditado")),
+            "fila_adm_auditado_por": payload.get("fila_adm_auditado_por") or aux.get("filaAdmAuditadoPor") or "",
+            "fila_adm_auditado_em": payload.get("fila_adm_auditado_em") or aux.get("filaAdmAuditadoEm") or "",
             # Metadados de leitura rápida para a Gestão; o prontuário completo continua no endpoint detalhado.
             "aux": {
                 "dataAtd": aux.get("dataAtd"),
@@ -14966,6 +15113,9 @@ def api_list_atendimentos():
                 "esislaLancado": bool(payload.get("esisla_lancado") or aux.get("esislaLancado")),
                 "esislaLancadoEm": payload.get("esisla_lancado_em") or aux.get("esislaLancadoEm") or "",
                 "esislaLancadoPor": payload.get("esisla_lancado_por") or aux.get("esislaLancadoPor") or "",
+                "filaAdmAuditado": bool(payload.get("fila_adm_auditado") or aux.get("filaAdmAuditado")),
+                "filaAdmAuditadoPor": payload.get("fila_adm_auditado_por") or aux.get("filaAdmAuditadoPor") or "",
+                "filaAdmAuditadoEm": payload.get("fila_adm_auditado_em") or aux.get("filaAdmAuditadoEm") or "",
             },
         })
 
@@ -15694,6 +15844,244 @@ def api_toggle_esisla_lancado(rid):
         "atualizado_em": now,
         "versao": next_version,
     })
+
+@app.post("/api/atendimentos/<rid>/editar-fila-esisla")
+def api_editar_fila_esisla(rid):
+    """Edição rápida e direta na Fila de Lançamento e-SISLA (inclusive em atendimentos FINALIZADOS).
+    Persiste as alterações no banco de dados (atendimentos, quesitos e histórico) e dispensa
+    automaticamente a auditoria pré-voo, pois a ficha já foi revisada pelo ADM.
+    """
+    denied = _require_permission("view")
+    if denied:
+        return denied
+    if getattr(request, "user_role", None) == "Consulta":
+        return _error("PERMISSION_DENIED", "Perfil de consulta não pode editar fichas na fila.", False, 403)
+
+    body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        return _error("INVALID_PAYLOAD", "Payload de edição inválido.", False, 400)
+
+    db = get_db()
+    cur = db.cursor()
+    try:
+        cur.execute("SELECT * FROM atendimentos WHERE id=%s OR numero=%s FOR UPDATE", (rid, rid))
+        r = cur.fetchone()
+        if not r:
+            cur.close()
+            return _error("NOT_FOUND", "Atendimento não encontrado.", False, 404)
+        denied = _require_record_access(r, write=False)
+        if denied:
+            cur.close()
+            return denied
+
+        p = r["payload_json"] if isinstance(r["payload_json"], dict) else json.loads(r["payload_json"] or "{}")
+        if not isinstance(p, dict):
+            p = {}
+        old_p = json.loads(json.dumps(p, ensure_ascii=False))
+        aux = p.setdefault("aux", {}) if isinstance(p.get("aux"), dict) else {}
+        p["aux"] = aux
+        vinc = aux.get("dadosFichaVinculada") if isinstance(aux.get("dadosFichaVinculada"), dict) else None
+
+        now = _utc_now()
+        user_nome = getattr(request, "user_name", None) or "Administrador"
+        next_version = int(r.get("versao") or 1) + 1
+        target_numero = str(r.get("numero") or "").strip()
+
+        # 1. Protocolo
+        if "protocolo" in body:
+            proto_new = str(body.get("protocolo") or "").strip()
+            if proto_new:
+                p["protocolo"] = proto_new
+                aux["protocolo"] = proto_new
+                aux["agenda_protocolo"] = proto_new
+                if proto_new != target_numero:
+                    cur.execute("SELECT id FROM atendimentos WHERE numero=%s AND id<>%s", (proto_new, r["id"]))
+                    if not cur.fetchone():
+                        target_numero = proto_new
+                        p["atendimento"] = proto_new
+
+        # 2. Tipo de Perícia
+        if "tipoPericia" in body:
+            tp = str(body.get("tipoPericia") or "").strip()
+            if tp:
+                aux["finalidade"] = tp
+                aux["tipoPericia"] = tp
+
+        # 3. Parecer
+        if "parecer" in body:
+            par_raw = str(body.get("parecer") or "").strip().upper()
+            if "CONTR" in par_raw:
+                par_norm = "CONTRÁRIO"
+            elif "FAV" in par_raw:
+                par_norm = "FAVORÁVEL"
+            else:
+                par_norm = str(body.get("parecer") or "").strip()
+            p["parecer"] = par_norm
+            aux["parecer"] = par_norm
+
+        # 4. Dias
+        if "dias" in body:
+            dias_str = str(body.get("dias") if body.get("dias") is not None else "").strip()
+            if str(p.get("parecer") or "").upper().startswith("CONTR") and not dias_str:
+                dias_str = "0"
+            p["diasSolicitados"] = dias_str
+            aux["diasSolicitados"] = dias_str
+            if vinc is not None:
+                vinc["diasSolicitados"] = dias_str
+
+        # 5. Data Início / Documento
+        if "dataDocumento" in body:
+            dt_raw = str(body.get("dataDocumento") or "").strip()
+            if re.match(r"^\d{2}/\d{2}/\d{4}$", dt_raw):
+                dd, mm, yyyy = dt_raw.split("/")
+                dt_iso = f"{yyyy}-{mm}-{dd}"
+            else:
+                dt_iso = dt_raw
+            p["dataDocumento"] = dt_iso
+            aux["dataDocumento"] = dt_iso
+            if vinc is not None:
+                vinc["dataDocumento"] = dt_iso
+
+        # 6. CID Principal e Secundário
+        cid_col = str(r.get("cid") or aux.get("cid") or p.get("cid") or "").strip()
+        if "cid" in body:
+            cid_new = str(body.get("cid") or "").strip().upper()
+            p["cid"] = cid_new
+            aux["cid"] = cid_new
+            cid_col = cid_new
+        if "cidDescricao" in body:
+            cid_desc = str(body.get("cidDescricao") or "").strip()
+            aux["cidDescricao"] = cid_desc
+        if "cid2" in body or "cid2Descricao" in body:
+            cid2_new = str(body.get("cid2") or "").strip().upper()
+            cid2_desc = str(body.get("cid2Descricao") or "").strip()
+            existing_sec = p.get("cidsSecundarios") if isinstance(p.get("cidsSecundarios"), list) else []
+            rest_sec = existing_sec[1:] if len(existing_sec) > 1 else []
+            if cid2_new:
+                new_sec = [{"cid": cid2_new, "descricao": cid2_desc}] + rest_sec
+            else:
+                new_sec = rest_sec
+            p["cidsSecundarios"] = new_sec
+            aux["cidsSecundarios"] = new_sec
+
+        # 7. Quesitos DPME
+        if isinstance(body.get("quesitos"), list) and len(body.get("quesitos")) >= 3:
+            default_perguntas = [
+                "1) Há doença(s) ou sequela(s) de doença(s) prévia(s)?",
+                "2) A(s) doença(s) ou sequela(s) de doença(s) prévia(s) gera(m) limitação(ões) para periciando(a)?",
+                "3) A(s) limitação(ões) impede(m) o(a) periciando(a) de exercer alguma atividade do rol?",
+            ]
+            old_qs = p.get("quesitos") if isinstance(p.get("quesitos"), list) else []
+            new_qs = []
+            for idx in range(3):
+                inc_q = body["quesitos"][idx]
+                if isinstance(inc_q, dict):
+                    resp_raw = inc_q.get("resposta")
+                    perg = str(inc_q.get("pergunta") or (old_qs[idx].get("pergunta") if idx < len(old_qs) and isinstance(old_qs[idx], dict) else default_perguntas[idx]))
+                else:
+                    resp_raw = inc_q
+                    perg = str(old_qs[idx].get("pergunta") if idx < len(old_qs) and isinstance(old_qs[idx], dict) else default_perguntas[idx])
+                resp_norm = _normalize_yes_no(resp_raw) or "Sim"
+                new_qs.append({"pergunta": perg, "resposta": resp_norm})
+            p["quesitos"] = new_qs
+            aux["quesitos"] = new_qs
+
+        # 8. Textos clínicos da ficha e-SISLA
+        text_map = [
+            ("queixaDuracao", "queixaDuracao", "queixaDuracao"),
+            ("antecedentes", "historicoPregresso", "historicoPregresso"),
+            ("atestadoDocs", "obsDocumentos", "obsDocumentos"),
+            ("exameFisicoGeral", "exameFisicoDescricao", "exameFisicoDescricao"),
+            ("alteracoesClinicas", "alteracoesClinicasExames", "alteracoesClinicasExames"),
+            ("limitacoes", "descLimitacao", "descLimitacao"),
+            ("justificativa", "justificativa", "justificativa"),
+            ("pressaoSistolica", "pressaoSistolica", "pressaoSistolica"),
+            ("pressaoDiastolica", "pressaoDiastolica", "pressaoDiastolica"),
+            ("pulso", "pulso", "pulso"),
+            ("altura", "altura", "altura"),
+            ("peso", "peso", "peso"),
+            ("medicoAssistenteNome", "medicoAssistenteNome", "medicoAssistenteNome"),
+            ("crmAssistente", "crmCro", "crmCro"),
+        ]
+        for b_key, p_key, a_key in text_map:
+            if b_key in body:
+                val_s = str(body.get(b_key) if body.get(b_key) is not None else "").strip()
+                p[p_key] = val_s
+                aux[a_key] = val_s
+
+        # 9. Texto consolidado da Ficha e-SISLA
+        if "ficha_esisla" in body:
+            ficha_new = str(body.get("ficha_esisla") or "").strip()
+            p["ficha_esisla"] = ficha_new
+            p["ficha_esisla_gerada_em"] = now
+            aux["fichaEsisla"] = ficha_new
+            aux["ficha_esisla"] = ficha_new
+            aux["fichaEsislaGeradaEm"] = now
+
+        # 10. Marca como editada/auditada pelo ADM -> auditoria automática dispensada (nula)
+        p["fila_adm_auditado"] = True
+        p["fila_adm_auditado_por"] = user_nome
+        p["fila_adm_auditado_em"] = now
+        aux["filaAdmAuditado"] = True
+        aux["filaAdmAuditadoPor"] = user_nome
+        aux["filaAdmAuditadoEm"] = now
+
+        completeness = _calc_completeness(p)
+        cur.execute(
+            "UPDATE atendimentos SET numero=%s, payload_json=%s, cid=%s, completude=%s, atualizado_em=%s, versao=%s, atualizado_por=%s WHERE id=%s",
+            (target_numero, json.dumps(p, ensure_ascii=False), cid_col, completeness, now, next_version, getattr(request, "user_id", None), r["id"]),
+        )
+        _sync_child_tables(db, r["id"], p)
+        _audit_record(db, r["id"], old_p, p, "FILA_ESISLA_ADM")
+        cur.execute(
+            "INSERT INTO historico_atendimento(atendimento_id, usuario_id, usuario_nome, campo, valor_anterior, novo_valor, origem, criado_em) VALUES(%s, %s, %s, %s, %s, %s, %s, %s)",
+            (
+                r["id"],
+                getattr(request, "user_id", None),
+                user_nome,
+                "filaAdmEditado",
+                "Auditoria pré-voo",
+                "Editada na Fila e-SISLA e liberada pelo ADM (auditoria dispensada)",
+                "FILA_ESISLA_ADM",
+                now,
+            ),
+        )
+        db.commit()
+        _invalidate_stats_cache()
+        cur.close()
+        return _ok({
+            "id": r["id"],
+            "atendimento": target_numero,
+            "status": _normalize_workflow_state(r.get("status"), "FINALIZADO"),
+            "cid": cid_col,
+            "completude": completeness,
+            "atualizado_em": now,
+            "versao": next_version,
+            "payload": p,
+            "fila_adm_auditado": True,
+            "fila_adm_auditado_por": user_nome,
+            "fila_adm_auditado_em": now,
+            "audit": {
+                "id": str(r["id"]),
+                "protocolo": str(p.get("protocolo") or target_numero),
+                "status_fila": "APTA",
+                "score": None,
+                "auditoria_nula": True,
+                "auditado_adm": True,
+                "auditado_adm_por": user_nome,
+                "auditado_adm_em": now,
+                "erros_estruturais": [],
+                "criticos": [],
+                "alertas": [],
+                "resumo_motivo": f"Editada e auditada pelo ADM ({user_nome}) — auditoria automática dispensada.",
+            },
+        })
+    except Exception as exc:
+        if db:
+            db.rollback()
+        cur.close()
+        app.logger.error("Erro ao editar atendimento na fila e-SISLA (%s): %s", rid, exc)
+        return _error("INTERNAL_ERROR", f"Não foi possível salvar a edição na fila: {str(exc)}", True, 500)
 
 @app.delete("/api/atendimentos/<rid>")
 def api_delete_atendimento(rid):

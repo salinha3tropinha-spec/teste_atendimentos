@@ -554,4 +554,103 @@
     });
   }
 
+  // Ponte 1-Clique da Gestão -> Extensão e-SISLA (Lançamento Direto + Lote)
+  window.addEventListener('message', (event) => {
+    if (event.source !== window || !event.data || typeof event.data !== 'object') return;
+    if (event.data.type === 'AMBIENTAL_LANCAR_ESISLA_DIRETO' && event.data.payload) {
+      chrome.runtime.sendMessage({
+        action: 'LANCAR_DIRETO_ESISLA',
+        payload: event.data.payload,
+        atendimentoId: event.data.atendimentoId || event.data.payload.protocolo || '',
+        tipoPericia: event.data.tipoPericia || event.data.payload?.tipoPericia || 'LICENÇA',
+        medicoEsperado: event.data.medicoEsperado || '',
+        crmEsperado: event.data.crmEsperado || '',
+        esislaUrl: event.data.esislaUrl || ''
+      }, (res) => {
+        window.postMessage({
+          type: 'AMBIENTAL_LANCAR_ESISLA_ACK',
+          ok: !chrome.runtime.lastError && res?.status === 'ok',
+          mode: res?.mode || '',
+          protocolo: event.data.payload?.protocolo || '',
+          error: chrome.runtime.lastError?.message || ''
+        }, '*');
+      });
+    } else if (event.data.type === 'AMBIENTAL_SOLICITAR_EXPORT_RESULTADOS') {
+      chrome.runtime.sendMessage({ action: 'OBTER_RESULTADOS_ESISLA' }, (res) => {
+        window.postMessage({
+          type: 'AMBIENTAL_EXPORT_RESULTADOS_DATA',
+          ok: !chrome.runtime.lastError && res?.status === 'ok',
+          resultados: Array.isArray(res?.resultados) ? res.resultados : []
+        }, '*');
+      });
+    } else if (event.data.type === 'AMBIENTAL_INICIAR_LOTE_ESISLA' && Array.isArray(event.data.itens)) {
+      chrome.runtime.sendMessage({
+        action: 'INICIAR_LOTE_ESISLA',
+        batchId: event.data.batchId || ('batch_' + Date.now()),
+        itens: event.data.itens
+      }, (res) => {
+        window.postMessage({
+          type: 'AMBIENTAL_LOTE_ACK',
+          ok: !chrome.runtime.lastError && res?.status === 'ok',
+          batchId: res?.batchId || event.data.batchId || '',
+          total: res?.total || event.data.itens.length,
+          error: chrome.runtime.lastError?.message || res?.message || ''
+        }, '*');
+      });
+    } else if (event.data.type === 'AMBIENTAL_PARAR_LOTE_ESISLA') {
+      chrome.runtime.sendMessage({ action: 'PARAR_LOTE_ESISLA' }, () => {});
+    } else if (event.data.type === 'AMBIENTAL_PULAR_ITEM_LOTE') {
+      chrome.runtime.sendMessage({ action: 'PULAR_ITEM_LOTE_ESISLA' }, () => {});
+    } else if (event.data.type === 'AMBIENTAL_ENVIAR_LOTE_FILA' && Array.isArray(event.data.itens)) {
+      const itens = event.data.itens;
+      let done = 0;
+      itens.forEach((p) => {
+        chrome.runtime.sendMessage({ action: 'ADICIONAR_FICHA_FILA', payload: p }, () => {
+          done++;
+          if (done === itens.length) {
+            window.postMessage({ type: 'AMBIENTAL_ENVIAR_LOTE_ACK', ok: true, count: itens.length }, '*');
+          }
+        });
+      });
+    }
+  });
+
+  // Retorno automático da extensão -> Gestão (Progresso em tempo real, Erros e Eventos)
+  try {
+    chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+      if (request && request.action === 'ESISLA_BAIXA_CONCLUIDA') {
+        window.postMessage({
+          type: 'AMBIENTAL_ESISLA_LANCADO_CALLBACK',
+          atendimentoId: request.atendimentoId || '',
+          protocolo: request.protocolo || '',
+          servidor: request.servidor || ''
+        }, '*');
+        sendResponse?.({ status: 'ok' });
+        return true;
+      }
+      if (request && request.action === 'ESISLA_MISSAO_EVENTO') {
+        window.postMessage({
+          type: 'AMBIENTAL_ESISLA_MISSAO_EVENTO',
+          step: request.step || '',
+          status: request.status || 'progress',
+          title: request.title || '',
+          detail: request.detail || '',
+          protocolo: request.protocolo || '',
+          servidor: request.servidor || '',
+          resultado: request.resultado || null
+        }, '*');
+        sendResponse?.({ status: 'ok' });
+        return true;
+      }
+      if (request && (request.action === 'ESISLA_LOTE_STATUS' || request.action === 'ESISLA_LOTE_CONCLUIDO')) {
+        window.postMessage({
+          type: request.action === 'ESISLA_LOTE_CONCLUIDO' ? 'AMBIENTAL_ESISLA_LOTE_CONCLUIDO' : 'AMBIENTAL_ESISLA_LOTE_STATUS',
+          ...request
+        }, '*');
+        sendResponse?.({ status: 'ok' });
+        return true;
+      }
+    });
+  } catch (_) {}
+
 })();

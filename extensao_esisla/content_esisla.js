@@ -1552,10 +1552,641 @@
     }
   }
 
+  // =========================================================================
+  // 5. MÁQUINA DE ESTADOS BLINDADA (1-CLIQUE GESTÃO + SOBREPOSIÇÃO + BAIXA)
+  // =========================================================================
+  const LIMIAR_DIAS_SOBREPOSICAO_FAV = 60;
+  const FRASE_CONTRARIO_SOBREPOSICAO = 'Parecer contrário, devido período de sobreposição no período.';
+
+  function _normStrCmp(s) {
+    return String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\b(?:dr|dra|doutor|doutora)\.?\b/gi, '')
+      .replace(/\s*-\s*crm.*$/i, '')
+      .replace(/[^a-z0-9\s]/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  }
+
+  function _parseBrDateObj(str) {
+    const m = String(str || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!m) return null;
+    const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  function _fmtBrDateObj(dt) {
+    if (!dt || isNaN(dt.getTime())) return '';
+    return String(dt.getDate()).padStart(2, '0') + '/' +
+      String(dt.getMonth() + 1).padStart(2, '0') + '/' +
+      String(dt.getFullYear());
+  }
+
+  function _coletarDocsEsisla() {
+    const docs = [document];
+    try {
+      document.querySelectorAll('iframe, frame').forEach(fr => {
+        try {
+          if (fr.contentDocument) docs.push(fr.contentDocument);
+        } catch (_) {}
+      });
+    } catch (_) {}
+    return docs;
+  }
+
+  function _exibirBannerMissaoEsisla(tipo, titulo, detalhe, extraHtml) {
+    const old = document.getElementById('ambientalMissaoBanner');
+    if (old) old.remove();
+    const cores = {
+      info: { bg: '#EFF6FF', bd: '#2563EB', tx: '#1E3A8A', ico: '🔐' },
+      danger: { bg: '#FEF2F2', bd: '#DC2626', tx: '#991B1B', ico: '⛔' },
+      warn: { bg: '#FFFBEB', bd: '#D97706', tx: '#92400E', ico: '⚠️' },
+      success: { bg: '#ECFDF5', bd: '#059669', tx: '#065F46', ico: '✅' }
+    };
+    const c = cores[tipo] || cores.info;
+    const box = document.createElement('div');
+    box.id = 'ambientalMissaoBanner';
+    box.style.cssText = `
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+      z-index: 2147483646; width: min(640px, 94vw);
+      background: ${c.bg}; border: 2px solid ${c.bd}; color: ${c.tx};
+      border-radius: 12px; padding: 12px 16px;
+      box-shadow: 0 12px 32px rgba(15,23,42,0.22);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    `;
+    box.innerHTML = `
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
+        <div style="display:flex;align-items:flex-start;gap:10px;">
+          <span style="font-size:20px;line-height:1.1">${c.ico}</span>
+          <div>
+            <div style="font-size:13.5px;font-weight:800;line-height:1.3">${titulo}</div>
+            <div style="font-size:12px;margin-top:3px;line-height:1.45">${detalhe}</div>
+            ${extraHtml || ''}
+          </div>
+        </div>
+        <button type="button" id="btnFecharMissaoBanner" style="background:transparent;border:none;color:${c.tx};font-size:16px;font-weight:900;cursor:pointer;padding:0 4px;" title="Fechar aviso">✕</button>
+      </div>
+    `;
+    document.body.appendChild(box);
+    box.querySelector('#btnFecharMissaoBanner')?.addEventListener('click', () => box.remove());
+  }
+
+  function lerMedicoLogadoEsisla() {
+    const docs = _coletarDocsEsisla();
+    for (const d of docs) {
+      const userEl = d.querySelector('#user p, #user');
+      if (userEl && userEl.textContent) {
+        const cleaned = userEl.textContent.replace(/Usu[áa]rio\s*:/i, '').replace(/\u00a0/g, ' ').trim();
+        if (cleaned) return cleaned;
+      }
+      const rodape = d.getElementById('simMedicoPeritoRodape');
+      if (rodape && rodape.textContent.trim()) return rodape.textContent.trim();
+    }
+    return '';
+  }
+
+  function _medicosCompativeis(esperado, logado) {
+    const e = _normStrCmp(esperado);
+    const l = _normStrCmp(logado);
+    if (!e || !l) return true; // Se não houver médico esperado definido, não bloqueia
+    if (e === l || l.includes(e) || e.includes(l)) return true;
+    const eToks = e.split(' ').filter(w => w.length > 2);
+    const lToks = l.split(' ').filter(w => w.length > 2);
+    if (eToks.length >= 2 && lToks.length >= 2) {
+      return eToks[0] === lToks[0] && eToks[eToks.length - 1] === lToks[lToks.length - 1];
+    }
+    return false;
+  }
+
+  function monitorarRenovacaoSessaoEsisla() {
+    const docs = _coletarDocsEsisla();
+    for (const d of docs) {
+      const modalExp = d.getElementById('modalExpiracao');
+      if (modalExp && d.defaultView && d.defaultView.getComputedStyle(modalExp).display !== 'none') {
+        const btnRen = d.getElementById('btnRenovar');
+        if (btnRen) {
+          btnRen.click();
+          mostrarToast('🔄 Sessão do e-SISLA renovada automaticamente!', 'info');
+        }
+      }
+      const timerEl = d.getElementById('timerCorpo');
+      if (timerEl) {
+        const m = String(timerEl.textContent || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+        if (m && (Number(m[1]) * 60 + Number(m[2])) <= 120 && (Number(m[1]) * 60 + Number(m[2])) > 0) {
+          const btnMan = d.getElementById('btnRenovarManual');
+          if (btnMan) btnMan.click();
+        }
+      }
+    }
+  }
+
+  function lerDataFimUltimaLicenca(payload) {
+    const docs = _coletarDocsEsisla();
+    for (const d of docs) {
+      const direct = d.getElementById('simUltLicFim') ||
+        d.querySelector('input[name*="dtFimUlt" i], input[name*="fimUltima" i], input[name*="dtFimLic" i]');
+      if (direct && _parseBrDateObj(direct.value)) return direct.value.trim();
+
+      // Busca label "Fim:" na mesma linha de "Última Licença"
+      const rows = d.querySelectorAll('tr, .row, p, div');
+      for (const row of rows) {
+        const txt = String(row.textContent || '');
+        if (/Última\s+Licen[çc]a/i.test(txt) && /Fim\s*:/i.test(txt)) {
+          const inps = Array.from(row.querySelectorAll('input[type="text"], input:not([type])'));
+          for (let i = inps.length - 1; i >= 0; i--) {
+            if (_parseBrDateObj(inps[i].value)) return inps[i].value.trim();
+          }
+          const mFim = txt.match(/Fim\s*:\s*(\d{2}\/\d{2}\/\d{4})/i);
+          if (mFim) return mFim[1];
+        }
+      }
+    }
+    const fromPayload = String(payload?.ultima_licenca_fim || payload?.ultimaLicencaFim || '').trim();
+    return _parseBrDateObj(fromPayload) ? fromPayload : '';
+  }
+
+  function avaliarSobreposicaoDatas(payload) {
+    const campos = payload?.campos_esisla || payload || {};
+    const parecer = String(campos['voResult.voParecerFinal.flPfinal'] || 'F').trim().toUpperCase();
+    if (parecer !== 'F') return { sobreposicao: false };
+
+    const dtIniStr = String(campos['voResult.voParecerFinal.dtIniPm'] || '').trim();
+    const diasOrig = parseInt(String(campos['voResult.voParecerFinal.qtDiasPm'] || '').replace(/\D/g, ''), 10) || 0;
+    const dtFimUltStr = lerDataFimUltimaLicenca(payload);
+
+    const dtIni = _parseBrDateObj(dtIniStr);
+    const dtFimUlt = _parseBrDateObj(dtFimUltStr);
+    if (!dtIni || !dtFimUlt || diasOrig <= 0) return { sobreposicao: false };
+
+    if (dtIni.getTime() > dtFimUlt.getTime()) return { sobreposicao: false };
+
+    // Sobreposição confirmada! Nova data = fimUltimaLicenca + 1 dia
+    const novaData = new Date(dtFimUlt.getFullYear(), dtFimUlt.getMonth(), dtFimUlt.getDate() + 1);
+    const diffDias = Math.round((novaData.getTime() - dtIni.getTime()) / 86400000);
+    const diasRestantes = diasOrig - diffDias;
+    const novaDataBr = _fmtBrDateObj(novaData);
+
+    // Regra oficial definida: a partir de 60 dias -> reduz dias e adianta data; < 60 dias ou sem saldo -> Contrário
+    if (diasOrig >= LIMIAR_DIAS_SOBREPOSICAO_FAV && diasRestantes > 0) {
+      return {
+        sobreposicao: true,
+        acao: 'reduzir_favoravel',
+        diasOrig,
+        diasSobrepostos: diffDias,
+        diasRestantes,
+        dtIniOrig: dtIniStr,
+        dtFimUltStr,
+        novaDataBr
+      };
+    }
+
+    return {
+      sobreposicao: true,
+      acao: 'converter_contrario',
+      diasOrig,
+      diasSobrepostos: diffDias,
+      diasRestantes: Math.max(0, diasRestantes),
+      dtIniOrig: dtIniStr,
+      dtFimUltStr
+    };
+  }
+
+  function aplicarAjusteSobreposicaoNoPayload(payload, aval) {
+    const clone = JSON.parse(JSON.stringify(payload || {}));
+    const campos = clone.campos_esisla || clone;
+    if (aval.acao === 'reduzir_favoravel') {
+      campos['voResult.voParecerFinal.flPfinal'] = 'F';
+      campos['voResult.voParecerFinal.qtDiasPm'] = String(aval.diasRestantes);
+      campos['voResult.voParecerFinal.dtIniPm'] = aval.novaDataBr;
+    } else if (aval.acao === 'converter_contrario') {
+      campos['voResult.voParecerFinal.flPfinal'] = 'C';
+      campos['voResult.voParecerFinal.qtDiasPm'] = '0';
+      const justAtual = String(campos['voMedico.parRlComp'] || '').trim();
+      if (!/sobreposi[çc][ãa]o/i.test(justAtual)) {
+        campos['voMedico.parRlComp'] = justAtual
+          ? `${FRASE_CONTRARIO_SOBREPOSICAO} ${justAtual}`
+          : FRASE_CONTRARIO_SOBREPOSICAO;
+      }
+    }
+    return clone;
+  }
+
+  function _reportarProgressoGestao(mission, step, status, title, detail, resultado) {
+    try {
+      chrome.runtime.sendMessage({
+        action: 'REPORTAR_STATUS_MISSAO',
+        step,
+        status,
+        title,
+        detail,
+        protocolo: mission?.protocolo || '',
+        servidor: mission?.servidor || '',
+        resultado: resultado || null
+      }, () => {});
+    } catch (_) {}
+  }
+
+  function _resolverCodigoTipoPericia(tipoStr) {
+    const t = _normStrCmp(tipoStr || '');
+    if (t.includes('reconsidera')) return { val: '10', label: 'RECONSIDERAÇÃO' };
+    if (t.includes('recurso')) return { val: '15', label: 'RECURSO LTS' };
+    if (t.includes('readapta')) return { val: 'GPM-RE', label: 'READAPTAÇÃO' };
+    return { val: '1', label: 'LICENÇA' };
+  }
+
+  function _coletarResumoPreenchidoDOM(d, mission, avalSob) {
+    const valOf = (sel) => String(d.querySelector(sel)?.value || '').trim();
+    const parecerF = d.querySelector('input[name="voResult.voParecerFinal.flPfinal"][value="F"]')?.checked;
+    const parecerC = d.querySelector('input[name="voResult.voParecerFinal.flPfinal"][value="C"]')?.checked;
+    return {
+      protocolo: mission?.protocolo || d.getElementById('simProtoTexto')?.textContent?.trim() || '',
+      servidor: mission?.servidor || d.getElementById('simNomeCompleto')?.value?.trim() || '',
+      medico_perito: lerMedicoLogadoEsisla() || mission?.medicoEsperado || '',
+      crm: d.getElementById('simCrmRodape')?.textContent?.trim() || mission?.crmEsperado || '',
+      tipo_pericia: _resolverCodigoTipoPericia(mission?.tipoPericia).label,
+      parecer_final: parecerC ? 'CONTRÁRIO' : (parecerF ? 'FAVORÁVEL' : ''),
+      dias_concedidos: valOf('input[name="voResult.voParecerFinal.qtDiasPm"]'),
+      data_inicio: valOf('input[name="voResult.voParecerFinal.dtIniPm"]'),
+      cid_primario: valOf('input[name="voResult.voParecerFinal.cdCidPm"]'),
+      cid_primario_desc: valOf('input[name="voResult.voParecerFinal.nmCidPm"]'),
+      cid_secundario: valOf('input[name="voResult.voParecerFinal.cdCid2Pm"]'),
+      cid_secundario_desc: valOf('input[name="voResult.voParecerFinal.nmCid2Pm"]'),
+      sobreposicao_ajuste: avalSob?.sobreposicao
+        ? (avalSob.acao === 'reduzir_favoravel'
+            ? `Reduzido ${avalSob.diasOrig}d -> ${avalSob.diasRestantes}d (início ${avalSob.novaDataBr})`
+            : `Convertido para CONTRÁRIO (<60d, orig ${avalSob.diasOrig}d)`)
+        : 'Não',
+      queixa_resumo: valOf('textarea[name="voMedico.parRlCat"]').slice(0, 220),
+      justificativa: valOf('#justificaPericia, textarea[name="voMedico.parRlComp"]').slice(0, 320),
+      status: 'CONCLUIDO_ESISLA'
+    };
+  }
+
+  function destacarEObservarBotaoConcluir(mission, autoClick = true, avalSob = null) {
+    const docs = _coletarDocsEsisla();
+    for (const d of docs) {
+      const btn = d.querySelector(
+        'input[src*="btn_Concluir_Pericia"], input[data-real-src*="btn_Concluir_Pericia"], input[onclick*="compareDataInicio"], #btnConcluirPericiaSim'
+      );
+      if (!btn) continue;
+      btn.style.outline = '3px solid #10B981';
+      btn.style.outlineOffset = '3px';
+      btn.style.borderRadius = '6px';
+      btn.style.boxShadow = '0 0 0 6px rgba(16, 185, 129, 0.25)';
+
+      if (btn.dataset.ambientalHooked !== '1') {
+        btn.dataset.ambientalHooked = '1';
+        btn.addEventListener('click', () => {
+          setTimeout(() => {
+            const erroEl = Array.from(d.querySelectorAll('.esisla-erro, .erro, .error, [id*="erro" i]')).find(el => {
+              const st = d.defaultView ? d.defaultView.getComputedStyle(el) : null;
+              return st && st.display !== 'none' && el.textContent.trim().length > 0;
+            });
+            if (erroEl) {
+              const msgErro = erroEl.textContent.trim();
+              mostrarToast('⚠️ Bloqueio no e-SISLA: ' + msgErro, 'erro');
+              _reportarProgressoGestao(mission, 'conclusao', 'error', 'Bloqueio ao concluir no e-SISLA', msgErro);
+              return;
+            }
+            const resumo = _coletarResumoPreenchidoDOM(d, mission, avalSob);
+            // Registra o resultado preenchido para exportação nas Configurações, SEM alterar o status no Ambiental
+            chrome.runtime.sendMessage({ action: 'REGISTRAR_RESULTADO_ESISLA', resultado: resumo }, () => {});
+            chrome.runtime.sendMessage({
+              action: 'MARCAR_FICHA_PREENCHIDA',
+              protocolo: mission.protocolo || '',
+              servidor: mission.servidor || ''
+            }, () => {});
+            _reportarProgressoGestao(
+              mission,
+              'conclusao',
+              'success',
+              mission.batchId
+                ? `Lote (${(mission.batchIndex || 0) + 1}/${mission.batchTotal || 1}): Perícia concluída!`
+                : 'Perícia concluída com sucesso no e-SISLA!',
+              `Protocolo ${resumo.protocolo} (${resumo.servidor}) · ${resumo.parecer_final} · ${resumo.dias_concedidos || '0'} dia(s) · CID ${resumo.cid_primario || '—'}.`,
+              resumo
+            );
+
+            if (mission.batchId) {
+              const temMais = ((mission.batchIndex || 0) + 1) < (mission.batchTotal || 1);
+              _exibirBannerMissaoEsisla(
+                'success',
+                `Lote ${(mission.batchIndex || 0) + 1}/${mission.batchTotal}: Protocolo ${mission.protocolo} concluído!`,
+                temMais
+                  ? 'Voltando automaticamente para <strong>Resultado → Perícias</strong> para lançar o próximo colaborador da fila...'
+                  : '🎉 Todas as perícias da fila foram concluídas e registradas para exportação!'
+              );
+              setTimeout(() => {
+                chrome.runtime.sendMessage({
+                  action: 'AVANCAR_PROXIMO_LOTE_ESISLA',
+                  batchId: mission.batchId,
+                  batchIndex: mission.batchIndex || 0,
+                  protocolo: mission.protocolo || '',
+                  servidor: mission.servidor || '',
+                  itemStatus: 'concluido',
+                  detail: `${resumo.parecer_final} · ${resumo.dias_concedidos || '0'}d · CID ${resumo.cid_primario || '—'}`,
+                  resultado: resumo
+                }, () => {});
+              }, 850);
+            } else {
+              chrome.runtime.sendMessage({ action: 'LIMPAR_MISSAO_ESISLA' }, () => {});
+              _exibirBannerMissaoEsisla(
+                'success',
+                'Perícia concluída no e-SISLA!',
+                `Protocolo <strong>${mission.protocolo || '—'}</strong> (${mission.servidor || 'Servidor'}) concluído e salvo no log de exportação. <em>(Status no Ambiental mantido sem alteração.)</em>`
+              );
+            }
+          }, 550);
+        });
+      }
+
+      if (autoClick) {
+        _reportarProgressoGestao(mission, 'conclusao', 'progress', 'Concluindo perícia no e-SISLA...', `Acionando botão Concluir Perícia para ${mission.servidor}`);
+        setTimeout(() => {
+          try {
+            btn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            btn.click();
+          } catch (err) {
+            _reportarProgressoGestao(mission, 'conclusao', 'error', 'Falha ao clicar em Concluir Perícia', String(err?.message || err));
+          }
+        }, 450);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  let _missaoEmProcessamento = false;
+  function processarMissaoAtivaEsisla(missionOverride) {
+    if (_missaoEmProcessamento) return;
+    const rodar = (mission, credenciais) => {
+      if (!mission || mission.status !== 'ativa') return;
+      if (mission.expiresAt && Date.now() > mission.expiresAt) {
+        chrome.runtime.sendMessage({ action: 'LIMPAR_MISSAO_ESISLA' }, () => {});
+        _reportarProgressoGestao(mission, 'timeout', 'error', 'Tempo limite do lançamento excedido', 'A missão expirou após 15 minutos. Clique novamente em Lançar.');
+        return;
+      }
+
+      monitorarRenovacaoSessaoEsisla();
+      const docs = _coletarDocsEsisla();
+      const credsList = Array.isArray(credenciais) ? credenciais : [];
+      const credMatch = credsList.find(c => _medicosCompativeis(mission.medicoEsperado, c.nome)) || (mission.medicoEsperado ? null : credsList[0]);
+
+      // 1. TELA DE LOGIN / SESSÃO EXPIRADA -> Auto-login com credencial local cadastrada
+      for (const d of docs) {
+        const pwd = d.querySelector('input[type="password"]');
+        if (pwd && pwd.offsetParent !== null) {
+          if (credMatch && credMatch.cpf && credMatch.senha) {
+            _missaoEmProcessamento = true;
+            _reportarProgressoGestao(mission, 'login', 'progress', 'Realizando login automático no e-SISLA...', `Acessando como ${credMatch.nome}`);
+            const cpf9 = credMatch.cpf.slice(0, 9);
+            const cpf2 = credMatch.cpf.slice(9, 11);
+            const inpCpf = d.getElementById('strCpf') || d.querySelector('input[name*="cpf" i]:not([name*="dig" i])');
+            const inpDig = d.getElementById('strDigCpf') || d.querySelector('input[name*="dig" i]');
+            if (inpCpf) {
+              inpCpf.value = inpDig ? cpf9 : credMatch.cpf;
+              inpCpf.dataset.medicoNome = credMatch.nome;
+              inpCpf.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            if (inpDig) {
+              inpDig.value = cpf2;
+              inpDig.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            pwd.value = credMatch.senha;
+            pwd.dispatchEvent(new Event('input', { bubbles: true }));
+            _exibirBannerMissaoEsisla('info', 'Autenticando no e-SISLA...', `Entrando como <strong>${credMatch.nome}</strong> para lançar o protocolo <strong>${mission.protocolo}</strong>.`);
+            const btnEntrar = d.getElementById('btnEntrarLogin') || d.querySelector('input[type="submit"], button[type="submit"], input[value*="Entrar" i]');
+            setTimeout(() => {
+              if (btnEntrar) btnEntrar.click();
+              setTimeout(() => { _missaoEmProcessamento = false; processarMissaoAtivaEsisla(); }, 750);
+            }, 350);
+            return;
+          }
+          _exibirBannerMissaoEsisla(
+            'info',
+            'Sessão do e-SISLA expirada — aguardando login',
+            `Faça login com <strong>${mission.medicoEsperado || 'o médico responsável'}</strong> (ou cadastre o login na aba Configurações da extensão para entrar sozinho). Protocolo <strong>${mission.protocolo}</strong> seguirá automaticamente.`
+          );
+          _reportarProgressoGestao(
+            mission,
+            'login',
+            'error',
+            'Login necessário no e-SISLA',
+            `O e-SISLA está na tela de login e não há credencial local salva para ${mission.medicoEsperado || 'este médico'}. Faça login manualmente ou cadastre em Configurações da Extensão.`
+          );
+          return;
+        }
+      }
+
+      // 2. TRAVA CRÍTICA: Outro médico logado -> se tiver credencial local, reinicia pelo Sair/Login automaticamente; senão bloqueia
+      const medicoLogado = lerMedicoLogadoEsisla();
+      if (mission.medicoEsperado && medicoLogado && !_medicosCompativeis(mission.medicoEsperado, medicoLogado)) {
+        if (credMatch) {
+          for (const d of docs) {
+            const linkSair = d.getElementById('linkSairEsisla') || d.querySelector('#menu a[href*="/noauth/login/prepare.do"]');
+            if (linkSair) {
+              _missaoEmProcessamento = true;
+              _reportarProgressoGestao(mission, 'login', 'progress', 'Trocando login médico no e-SISLA...', `Saindo de ${medicoLogado} para entrar como ${mission.medicoEsperado}`);
+              _exibirBannerMissaoEsisla('warn', 'Trocando de médico automaticamente...', `Saindo de <strong>${medicoLogado}</strong> para entrar como <strong>${mission.medicoEsperado}</strong>.`);
+              setTimeout(() => {
+                linkSair.click();
+                setTimeout(() => { _missaoEmProcessamento = false; processarMissaoAtivaEsisla(); }, 750);
+              }, 350);
+              return;
+            }
+          }
+        }
+        _exibirBannerMissaoEsisla(
+          'danger',
+          'BLOQUEADO: Outro médico está logado no e-SISLA!',
+          `Este atendimento pertence a <strong>${mission.medicoEsperado}</strong>, mas o e-SISLA está logado em <strong>${medicoLogado}</strong>.<br>Troque o login para <strong>${mission.medicoEsperado}</strong> — o protocolo <strong>${mission.protocolo}</strong> continuará aguardando aqui.`
+        );
+        _reportarProgressoGestao(
+          mission,
+          'login',
+          'error',
+          'Outro médico logado no e-SISLA',
+          `Atendimento de ${mission.medicoEsperado}, mas o e-SISLA está logado como ${medicoLogado}. Troque o login ou cadastre a credencial local na extensão.`
+        );
+        return;
+      }
+
+      // 2b. Se veio do avanço de LOTE (voltarParaPericias = true), sair da ficha concluída anterior voltando a Resultado -> Perícias!
+      if (mission.voltarParaPericias) {
+        for (const d of docs) {
+          const linkPericias = d.querySelector('#menu a[href*="eSislaPericiaInicial.do"]');
+          if (linkPericias && linkPericias.offsetParent !== null) {
+            _missaoEmProcessamento = true;
+            const nextMission = { ...mission, voltarParaPericias: false };
+            chrome.storage.local.set({ ambiental_esisla_active_mission: nextMission }, () => {
+              _reportarProgressoGestao(
+                nextMission,
+                'navegacao',
+                'progress',
+                `Lote ${(nextMission.batchIndex || 0) + 1}/${nextMission.batchTotal || 1}: Voltando para Perícias...`,
+                `Iniciando lançamento de ${nextMission.servidor} (Prot. ${nextMission.protocolo})`
+              );
+              _exibirBannerMissaoEsisla(
+                'info',
+                `Lote ${(nextMission.batchIndex || 0) + 1}/${nextMission.batchTotal || 1} — Voltando para Perícias...`,
+                `Preparando próximo lançamento: <strong>${nextMission.servidor}</strong> (Prot. <strong>${nextMission.protocolo}</strong>).`
+              );
+              setTimeout(() => {
+                linkPericias.click();
+                setTimeout(() => { _missaoEmProcessamento = false; processarMissaoAtivaEsisla(nextMission); }, 700);
+              }, 350);
+            });
+            return;
+          }
+        }
+      }
+
+      // 3. TELA DO LAUDO (Registrar Resultado de Perícia) -> Sobreposição + Preencher + Concluir
+      const hasLaudo = docs.some(d => {
+        const el = d.querySelector('textarea[name="voMedico.parRlCat"], #justificaPericia');
+        return el && el.offsetParent !== null;
+      });
+      if (hasLaudo) {
+        _missaoEmProcessamento = true;
+        try {
+          _reportarProgressoGestao(mission, 'preenchimento', 'progress', 'Preenchendo campos do laudo...', `Analisando sobreposição e injetando dados de ${mission.servidor}`);
+          const avalSob = avaliarSobreposicaoDatas(mission.payload);
+          const payloadFinal = avalSob.sobreposicao
+            ? aplicarAjusteSobreposicaoNoPayload(mission.payload, avalSob)
+            : mission.payload;
+
+          executarPreenchimento(payloadFinal);
+          destacarEObservarBotaoConcluir(mission, true, avalSob);
+
+          if (avalSob.sobreposicao && avalSob.acao === 'reduzir_favoravel') {
+            _exibirBannerMissaoEsisla(
+              'warn',
+              `Sobreposição ajustada (≥ 60 dias): ${avalSob.diasRestantes} dias a partir de ${avalSob.novaDataBr}`,
+              `Última licença encerrava em <strong>${avalSob.dtFimUltStr}</strong> (original: ${avalSob.diasOrig} dias a partir de ${avalSob.dtIniOrig}). Concluindo perícia...`
+            );
+          } else if (avalSob.sobreposicao && avalSob.acao === 'converter_contrario') {
+            _exibirBannerMissaoEsisla(
+              'warn',
+              `Sobreposição (< 60 dias): convertido para CONTRÁRIO`,
+              `Última licença encerrava em <strong>${avalSob.dtFimUltStr}</strong> (original: ${avalSob.diasOrig} dias). Parecer alterado para CONTRÁRIO com justificativa padrão. Concluindo...`
+            );
+          }
+        } catch (err) {
+          _reportarProgressoGestao(mission, 'preenchimento', 'error', 'Erro ao preencher o laudo no e-SISLA', String(err?.message || err));
+        } finally {
+          setTimeout(() => { _missaoEmProcessamento = false; }, 1200);
+        }
+        return;
+      }
+
+      // 4. TELA DE BUSCA DE PROTOCOLO (#strProtocolo)
+      for (const d of docs) {
+        const inpProto = d.getElementById('strProtocolo') || d.querySelector('input[name="strProtocolo"]');
+        if (inpProto && inpProto.offsetParent !== null && mission.protocolo) {
+          _missaoEmProcessamento = true;
+          const digits = String(mission.protocolo).replace(/\D/g, '');
+          inpProto.value = digits;
+          inpProto.dispatchEvent(new Event('input', { bubbles: true }));
+          inpProto.dispatchEvent(new Event('change', { bubbles: true }));
+          const btnB = d.getElementById('btnBuscarProto') ||
+            d.querySelector('input[type="image"][src*="btn_Buscar"], input[title="Buscar"], input[value="Buscar"]');
+          _reportarProgressoGestao(mission, 'busca', 'progress', `Buscando protocolo ${digits}...`, `Abrindo ficha de ${mission.servidor}`);
+          _exibirBannerMissaoEsisla('info', `Buscando protocolo ${digits}...`, `Abrindo ficha de <strong>${mission.servidor}</strong> automaticamente.`);
+          setTimeout(() => {
+            if (btnB) btnB.click();
+            setTimeout(() => { _missaoEmProcessamento = false; processarMissaoAtivaEsisla(); }, 700);
+          }, 300);
+          return;
+        }
+      }
+
+      // 5. TELA DE TIPO PERÍCIA (#tipoPericia: LICENÇA / RECONSIDERAÇÃO / RECURSO LTS)
+      for (const d of docs) {
+        const selTipo = d.getElementById('tipoPericia');
+        if (selTipo && selTipo.offsetParent !== null) {
+          _missaoEmProcessamento = true;
+          const tipoObj = _resolverCodigoTipoPericia(mission.tipoPericia);
+          selTipo.value = tipoObj.val;
+          selTipo.dispatchEvent(new Event('change', { bubbles: true }));
+          const linkB = d.getElementById('linkBuscarTipo') || d.querySelector('a[href*="buscar("], a[onclick*="buscar("]');
+          const formGuia = d.forms && d.forms['RegistrarGuiaForm'];
+          _reportarProgressoGestao(mission, 'navegacao', 'progress', `Selecionando Tipo Perícia: ${tipoObj.label}`, `Avançando para busca do protocolo ${mission.protocolo}`);
+          _exibirBannerMissaoEsisla('info', `Tipo Perícia: ${tipoObj.label}...`, `Navegando automaticamente para a busca do protocolo <strong>${mission.protocolo}</strong>.`);
+          setTimeout(() => {
+            try {
+              const isRealEsisla = /esisla\.sp\.gov\.br|\/eSisla\//i.test(String(d.location?.href || ''));
+              if (isRealEsisla && formGuia) {
+                const actionMap = {
+                  '1': '/eSisla/esisla/argumento/pericia/resultado.do',
+                  '10': '/eSisla/esisla/argumento/pericia/resultado10.do',
+                  '15': '/eSisla/esisla/argumento/pericia/resultado15.do',
+                  'GPM-JM': '/eSisla/esisla/eSislaRegistrarInicio43.do?DOCUMENTO=GPM-JM'
+                };
+                formGuia.action = actionMap[tipoObj.val] || ('/eSisla/esisla/eSislaRegistrarInicio.do?DOCUMENTO=' + tipoObj.val);
+                formGuia.submit();
+              } else if (linkB) {
+                linkB.click();
+              } else if (formGuia) {
+                if (typeof formGuia.requestSubmit === 'function') formGuia.requestSubmit();
+                else formGuia.submit();
+              }
+            } catch (_) {
+              if (linkB) linkB.click();
+            }
+            setTimeout(() => { _missaoEmProcessamento = false; processarMissaoAtivaEsisla(); }, 700);
+          }, 300);
+          return;
+        }
+      }
+
+      // 6. OUTRA TELA LOGADA (#menu presente) -> Clica em Perícias; se menu não existir, reinicia pelo Sair/Login
+      for (const d of docs) {
+        const linkPericias = d.querySelector('#menu a[href*="eSislaPericiaInicial.do"]');
+        if (linkPericias && linkPericias.offsetParent !== null) {
+          _missaoEmProcessamento = true;
+          _reportarProgressoGestao(mission, 'navegacao', 'progress', 'Navegando para Resultado → Perícias...', `Saindo da tela atual para abrir o protocolo ${mission.protocolo}`);
+          _exibirBannerMissaoEsisla('info', 'Abrindo menu Resultado → Perícias...', `Navegando automaticamente até o protocolo <strong>${mission.protocolo}</strong>.`);
+          setTimeout(() => {
+            linkPericias.click();
+            setTimeout(() => { _missaoEmProcessamento = false; processarMissaoAtivaEsisla(); }, 700);
+          }, 300);
+          return;
+        }
+      }
+
+      // 7. Tela desconhecida sem menu -> reinicia pelo link Sair se existir, ou reporta erro claro
+      for (const d of docs) {
+        const linkSair = d.getElementById('linkSairEsisla') || d.querySelector('a[href*="/noauth/login/prepare.do"]');
+        if (linkSair) {
+          _missaoEmProcessamento = true;
+          _reportarProgressoGestao(mission, 'login', 'progress', 'Reiniciando navegação pelo Login...', 'Tela inesperada detectada; retornando ao início.');
+          setTimeout(() => {
+            linkSair.click();
+            setTimeout(() => { _missaoEmProcessamento = false; processarMissaoAtivaEsisla(); }, 750);
+          }, 300);
+          return;
+        }
+      }
+      _reportarProgressoGestao(mission, 'navegacao', 'error', 'Tela do e-SISLA não reconhecida', 'Abra o portal e-SISLA na tela de login ou inicial e tente novamente.');
+    };
+
+    chrome.storage.local.get(['ambiental_esisla_active_mission', 'ambiental_esisla_credenciais'], (res) => {
+      const m = missionOverride || res?.ambiental_esisla_active_mission;
+      if (m) rodar(m, res?.ambiental_esisla_credenciais || []);
+    });
+  }
+
   // ==========================================
   // 4. LISTENER PARA MENSAGENS EXTERNAS / POPUP
   // ==========================================
   chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    if (request.action === 'EXECUTAR_MISSAO_ESISLA') {
+      processarMissaoAtivaEsisla(request.mission);
+      sendResponse({ status: 'ok' });
+      return true;
+    }
     if (request.action === 'EXEC_PREENCHIMENTO') {
       var res = executarPreenchimento(request.payload);
       sendResponse(res);
@@ -1602,12 +2233,15 @@
   setInterval(() => {
     atualizarInfoWidget();
     verificarAutoFillPendente();
+    monitorarRenovacaoSessaoEsisla();
   }, 3000);
 
   function inicializarModuloEsisla() {
     criarWidgetFlutuante();
     verificarAutoFillPendente();
     iniciarObservadorAutoFill();
+    processarMissaoAtivaEsisla();
+    monitorarRenovacaoSessaoEsisla();
   }
 
   // Inicializa o widget flutuante e verificação de auto-fill quando o DOM estiver pronto

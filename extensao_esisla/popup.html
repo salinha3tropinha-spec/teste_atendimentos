@@ -159,6 +159,45 @@
           <div class="activity-empty">Nenhuma ação registrada ainda nesta sessão.</div>
         </div>
       </section>
+
+      <!-- Configurações: Exportação de Resultados e-SISLA + Cofre Local de Logins Médicos -->
+      <details class="section-activity" id="sectionExtConfig" style="margin-top:10px;">
+        <summary style="cursor:pointer;font-weight:800;font-size:12px;padding:6px 2px;list-style:none;display:flex;justify-content:space-between;align-items:center;">
+          <span>⚙️ Configurações, Auto-Login &amp; Exportar Resultados</span>
+          <span style="font-size:11px;opacity:0.7;">▾</span>
+        </summary>
+        <div style="margin-top:10px;display:flex;flex-direction:column;gap:10px;">
+          <!-- Exportar Resultados -->
+          <div style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.3);border-radius:10px;padding:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <strong style="font-size:11.5px;">📊 Resultados Lançados no e-SISLA</strong>
+              <span id="extResultadosCount" style="font-size:11px;font-weight:800;color:#059669;">0 registro(s)</span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" id="btnExtExportarResultadosCsv" class="btn-action-sec" style="flex:1;justify-content:center;font-weight:800;">
+                📥 Exportar CSV (Excel)
+              </button>
+              <button type="button" id="btnExtLimparResultados" class="btn-log-clear" title="Limpar histórico de resultados">Limpar</button>
+            </div>
+          </div>
+
+          <!-- Cofre Local de Logins Médicos -->
+          <div style="background:rgba(37,99,235,0.06);border:1px solid rgba(37,99,235,0.22);border-radius:10px;padding:10px;">
+            <strong style="font-size:11.5px;display:block;margin-bottom:6px;">🔐 Perfis de Auto-Login Médico (Local)</strong>
+            <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:6px;">
+              <input type="text" id="cfgMedNome" placeholder="Nome do(a) Médico(a) no e-SISLA" style="padding:6px 8px;border-radius:6px;border:1px solid #CBD5E1;font-size:11.5px;">
+              <div style="display:flex;gap:5px;">
+                <input type="text" id="cfgMedCpf" placeholder="CPF (11 dígitos)" maxlength="14" style="flex:1;padding:6px 8px;border-radius:6px;border:1px solid #CBD5E1;font-size:11.5px;">
+                <input type="password" id="cfgMedSenha" placeholder="Senha e-SISLA" style="flex:1;padding:6px 8px;border-radius:6px;border:1px solid #CBD5E1;font-size:11.5px;">
+              </div>
+              <button type="button" id="btnCfgSalvarCredencial" class="btn-action-sec" style="justify-content:center;font-weight:800;">
+                💾 Salvar Perfil Local
+              </button>
+            </div>
+            <div id="cfgCredenciaisLista" style="font-size:11px;display:flex;flex-direction:column;gap:4px;"></div>
+          </div>
+        </div>
+      </details>
     </main>
 
     <!-- Rodapé -->

@@ -1302,7 +1302,1640 @@ function renderStats(s) {
 
     renderDoctorProduction(Array.isArray(s.por_medico) ? s.por_medico : []);
 }
-function row(r){const v=values(r),st=statusOf(r),cls=st==='FINALIZADO'?'done':st==='EM_REVISÃO'?'review':st==='REABERTO'?'reopened':st==='ARQUIVADO'?'archived':'';const id=v.atd||r.atendimento||r.id||'';const isSelected=selectedAtdIds.has(String(id));const adminMode=isAdmin();let more='';if(st==='RASCUNHO')more+=`<button onclick="openModoIA2('${encodeURIComponent(v.atd)}')">🚀 Modo IA 2.0</button><button onclick="openEval('${encodeURIComponent(v.atd)}')">Continuar</button><button onclick="openReason('archive','${encodeURIComponent(v.atd)}')">Arquivar</button>`;if(st==='EM_REVISÃO'||st==='REABERTO')more+=`<button onclick="openModoIA2('${encodeURIComponent(v.atd)}')">🚀 Modo IA 2.0</button><button onclick="openEval('${encodeURIComponent(v.atd)}')">Continuar</button><button onclick="openReason('archive','${encodeURIComponent(v.atd)}')">Arquivar</button>`;if(st==='FINALIZADO')more+=`<button onclick="openReason('reopen','${encodeURIComponent(v.atd)}')">Reabrir</button><button onclick="openDocument('${encodeURIComponent(v.atd)}')">Visualizar documento</button><button onclick="openReason('archive','${encodeURIComponent(v.atd)}')">Arquivar</button>`;if(st==='ARQUIVADO')more+=`<button onclick="openReason('restore','${encodeURIComponent(v.atd)}')">Restaurar</button>`;if(adminMode)more+=`<button onclick="confirmSingleDeleteAdmin('${encodeURIComponent(id)}')" style="color:#DC2626;font-weight:700">🗑️ Excluir do Banco</button>`;const selectTd=`<td class="admin-td-select"><input type="checkbox" class="row-select-checkbox" data-id="${esc(id)}" onchange="toggleRowSelect('${esc(id)}', this.checked)" ${isSelected?'checked':''} style="cursor:pointer;width:16px;height:16px" title="Selecionar para exclusão"></td>`;const nameParts=String(v.patient||'P').trim().split(/\s+/).filter(Boolean);const ini=((nameParts[0]?nameParts[0][0]:'')+(nameParts[1]?nameParts[1][0]:'')).toUpperCase()||'P';let rawDoc=String(v.doctor||'Médico não informado').trim();let cleanDoc=rawDoc.replace(/\s*-\s*CRM.*$/i,'').replace(/\s*CRM[:\s]*\d+.*$/i,'').trim();let crmMatch=rawDoc.match(/CRM[:\s]*([0-9A-Z\/\-]+)/i);let crmVal=v.crm||(crmMatch?crmMatch[1]:'');let cleanUnit=String(v.unidade||'').replace(/^0+\d*\s*-\s*/,'').trim();const esislaLancado=Boolean(v.esislaLancado);const esislaTitle=esislaLancado?`Já lançado no e-SISLA${v.esislaLancadoPor?` por ${v.esislaLancadoPor}`:''}${v.esislaLancadoEm?` em ${dt(v.esislaLancadoEm)}`:''}. Clique para desmarcar.`:'Não lançado no e-SISLA. Clique para marcar como já lançado.';const esislaBtn=`<button class="row-btn-esisla-lancado ${esislaLancado?'is-lancado':'is-pending'}" type="button" onclick="toggleEsislaLancado('${encodeURIComponent(id)}', this)" title="${esc(esislaTitle)}"><span>${esislaLancado?'✓ Lançado e-SISLA':'☐ e-SISLA'}</span></button>`;const canOpenEsisla=(st==='FINALIZADO'||st==='ARQUIVADO');const openBtn=canOpenEsisla?`<button class="row-btn-open" type="button" onclick="generateEsisla('${encodeURIComponent(v.atd)}')" title="Gerar e abrir diretamente a Ficha e-SISLA pela IA"><span>Abrir ficha</span><span class="row-btn-arrow">→</span></button>`:`<button class="row-btn-open is-disabled" type="button" disabled aria-disabled="true" title="Disponível somente após finalizar o atendimento (ficha e-SISLA ficaria incompleta)"><span>Abrir ficha</span><span class="row-btn-arrow">→</span></button>`;return`<tr class="${esislaLancado?'':'row-esisla-pending'}">${selectTd}<td class="col-patient"><div class="patient-cell-wrap"><div class="patient-avatar">${esc(ini)}</div><div class="patient-info"><span class="main-id">${esc(v.patient||'Paciente não informado')}</span>${v.cpf?`<span class="patient-cpf-pill">CPF ${esc(v.cpf)}</span>`:''}<span class="sub sub-clamp" title="${esc(v.doenca||'Avaliação médico-pericial')}">${esc(v.doenca||'Avaliação médico-pericial')}</span></div></div></td><td><div class="date-cell-wrap"><strong class="date-val">${esc(date(v.date))}</strong>${v.time?`<span class="time-badge">⏰ ${esc(v.time)}</span>`:'<span class="sub" style="color:#94A3B8">Início pendente</span>'}</div></td><td><div class="doctor-cell-wrap"><span class="main-name doctor-name-title">${esc(cleanDoc||'Médico não informado')}</span>${crmVal?`<span class="doctor-crm-tag">CRM ${esc(crmVal)}</span>`:''}</div></td><td><div class="data-cell-wrap"><b class="cargo-title">${esc(v.cargo&&v.cargo!=='—'?v.cargo:'Cargo não informado')}</b>${cleanUnit?`<span class="unit-row" title="${esc(cleanUnit)}">🏢 ${esc(cleanUnit)}</span>`:''}<div class="pills-row"><span class="sub-tag-cid">CID ${esc(v.cid||'—')}</span><span class="sub-tag-age">${esc(v.idade||'—')}a</span>${v.dias?`<span class="sub-tag-days">⏱️ ${esc(v.dias)} dias</span>`:''}</div></div></td><td><span class="badge ${cls}"><span class="dot"></span>${esc(stateLabel[st]||st)}</span></td><td><strong class="updated-date">${esc(dt(v.updated))}</strong></td><td><div class="row-actions">${esislaBtn}${openBtn}<button class="row-btn-viewmore" type="button" onclick="view('${encodeURIComponent(v.atd)}')" title="Visualizar prontuário e detalhes completos deste atendimento"><span>Ver mais</span></button><details class="more"><summary class="row-btn-more" title="Mais opções para este atendimento"><span>Mais</span><span class="more-caret">▾</span></summary><div class="more-menu">${more}<button onclick="view('${encodeURIComponent(v.atd)}')">Ver prontuário completo</button><button onclick="openHistory('${encodeURIComponent(v.atd)}')">Ver histórico</button></div></details></div></td></tr>`}
+function row(r){const v=values(r),st=statusOf(r),cls=st==='FINALIZADO'?'done':st==='EM_REVISÃO'?'review':st==='REABERTO'?'reopened':st==='ARQUIVADO'?'archived':'';const id=v.atd||r.atendimento||r.id||'';const isSelected=selectedAtdIds.has(String(id));const adminMode=isAdmin();let more='';if(st==='RASCUNHO')more+=`<button onclick="openModoIA2('${encodeURIComponent(v.atd)}')">🚀 Modo IA 2.0</button><button onclick="openEval('${encodeURIComponent(v.atd)}')">Continuar</button><button onclick="openReason('archive','${encodeURIComponent(v.atd)}')">Arquivar</button>`;if(st==='EM_REVISÃO'||st==='REABERTO')more+=`<button onclick="openModoIA2('${encodeURIComponent(v.atd)}')">🚀 Modo IA 2.0</button><button onclick="openEval('${encodeURIComponent(v.atd)}')">Continuar</button><button onclick="openReason('archive','${encodeURIComponent(v.atd)}')">Arquivar</button>`;if(st==='FINALIZADO')more+=`<button onclick="openReason('reopen','${encodeURIComponent(v.atd)}')">Reabrir</button><button onclick="openDocument('${encodeURIComponent(v.atd)}')">Visualizar documento</button><button onclick="openReason('archive','${encodeURIComponent(v.atd)}')">Arquivar</button>`;if(st==='ARQUIVADO')more+=`<button onclick="openReason('restore','${encodeURIComponent(v.atd)}')">Restaurar</button>`;if(adminMode)more+=`<button onclick="confirmSingleDeleteAdmin('${encodeURIComponent(id)}')" style="color:#DC2626;font-weight:700">🗑️ Excluir do Banco</button>`;const selectTd=`<td class="admin-td-select"><input type="checkbox" class="row-select-checkbox" data-id="${esc(id)}" onchange="toggleRowSelect('${esc(id)}', this.checked)" ${isSelected?'checked':''} style="cursor:pointer;width:16px;height:16px" title="Selecionar para exclusão"></td>`;const nameParts=String(v.patient||'P').trim().split(/\s+/).filter(Boolean);const ini=((nameParts[0]?nameParts[0][0]:'')+(nameParts[1]?nameParts[1][0]:'')).toUpperCase()||'P';let rawDoc=String(v.doctor||'Médico não informado').trim();let cleanDoc=rawDoc.replace(/\s*-\s*CRM.*$/i,'').replace(/\s*CRM[:\s]*\d+.*$/i,'').trim();let crmMatch=rawDoc.match(/CRM[:\s]*([0-9A-Z\/\-]+)/i);let crmVal=v.crm||(crmMatch?crmMatch[1]:'');let cleanUnit=String(v.unidade||'').replace(/^0+\d*\s*-\s*/,'').trim();const esislaLancado=Boolean(v.esislaLancado);const esislaTitle=esislaLancado?`Já lançado no e-SISLA${v.esislaLancadoPor?` por ${v.esislaLancadoPor}`:''}${v.esislaLancadoEm?` em ${dt(v.esislaLancadoEm)}`:''}. Clique para desmarcar.`:'Não lançado no e-SISLA. Clique para marcar como já lançado.';const esislaBtn=`<button class="row-btn-esisla-lancado ${esislaLancado?'is-lancado':'is-pending'}" type="button" onclick="toggleEsislaLancado('${encodeURIComponent(id)}', this)" title="${esc(esislaTitle)}"><span>${esislaLancado?'✓ Lançado e-SISLA':'☐ e-SISLA'}</span></button>`;const canOpenEsisla=(st==='FINALIZADO'||st==='ARQUIVADO');const naFilaEsisla=Array.isArray(window.__filaLancamentoEsisla)&&window.__filaLancamentoEsisla.some(x=>String(x.id)===String(id)||(r.id&&String(x.serverId)===String(r.id)));const addFilaBtn=(st==='FINALIZADO'&&!esislaLancado)?`<button class="row-btn-open" type="button" onclick="adicionarNaFilaLancamentoEsisla('${encodeURIComponent(id)}', this)" style="background:${naFilaEsisla?'#EEF2FF':'#F8FAFC'};color:${naFilaEsisla?'#3730A3':'#0F172A'};border:1.5px solid ${naFilaEsisla?'#818CF8':'#CBD5E1'};font-weight:800" title="Adicionar este atendimento à Fila de Lançamento Automático em Lote (com auditoria pré-voo DPME)"><span>${naFilaEsisla?'✓ Na fila':'+ Fila'}</span></button>`:'';const lancarDiretoBtn=(st==='FINALIZADO'&&!esislaLancado)?`<button class="row-btn-open" type="button" onclick="lancarNoEsislaDireto('${encodeURIComponent(id)}', this)" style="background:linear-gradient(135deg,#059669 0%,#10B981 100%);color:#fff;border:none;font-weight:800" title="Enviar direto para a extensão e lançar automaticamente no e-SISLA (com trava de médico e sobreposição)"><span>🚀 Lançar</span></button>`:'';const openBtn=canOpenEsisla?`<button class="row-btn-open" type="button" onclick="generateEsisla('${encodeURIComponent(v.atd)}')" title="Gerar e abrir diretamente a Ficha e-SISLA pela IA"><span>Abrir ficha</span><span class="row-btn-arrow">→</span></button>`:`<button class="row-btn-open is-disabled" type="button" disabled aria-disabled="true" title="Disponível somente após finalizar o atendimento (ficha e-SISLA ficaria incompleta)"><span>Abrir ficha</span><span class="row-btn-arrow">→</span></button>`;return`<tr class="${esislaLancado?'':'row-esisla-pending'}">${selectTd}<td class="col-patient"><div class="patient-cell-wrap"><div class="patient-avatar">${esc(ini)}</div><div class="patient-info"><span class="main-id">${esc(v.patient||'Paciente não informado')}</span>${v.cpf?`<span class="patient-cpf-pill">CPF ${esc(v.cpf)}</span>`:''}<span class="sub sub-clamp" title="${esc(v.doenca||'Avaliação médico-pericial')}">${esc(v.doenca||'Avaliação médico-pericial')}</span></div></div></td><td><div class="date-cell-wrap"><strong class="date-val">${esc(date(v.date))}</strong>${v.time?`<span class="time-badge">⏰ ${esc(v.time)}</span>`:'<span class="sub" style="color:#94A3B8">Início pendente</span>'}</div></td><td><div class="doctor-cell-wrap"><span class="main-name doctor-name-title">${esc(cleanDoc||'Médico não informado')}</span>${crmVal?`<span class="doctor-crm-tag">CRM ${esc(crmVal)}</span>`:''}</div></td><td><div class="data-cell-wrap"><b class="cargo-title">${esc(v.cargo&&v.cargo!=='—'?v.cargo:'Cargo não informado')}</b>${cleanUnit?`<span class="unit-row" title="${esc(cleanUnit)}">🏢 ${esc(cleanUnit)}</span>`:''}<div class="pills-row"><span class="sub-tag-cid">CID ${esc(v.cid||'—')}</span><span class="sub-tag-age">${esc(v.idade||'—')}a</span>${v.dias?`<span class="sub-tag-days">⏱️ ${esc(v.dias)} dias</span>`:''}</div></div></td><td><span class="badge ${cls}"><span class="dot"></span>${esc(stateLabel[st]||st)}</span></td><td><strong class="updated-date">${esc(dt(v.updated))}</strong></td><td><div class="row-actions">${esislaBtn}${addFilaBtn}${lancarDiretoBtn}${openBtn}<button class="row-btn-viewmore" type="button" onclick="view('${encodeURIComponent(v.atd)}')" title="Visualizar prontuário e detalhes completos deste atendimento"><span>Ver mais</span></button><details class="more"><summary class="row-btn-more" title="Mais opções para este atendimento"><span>Mais</span><span class="more-caret">▾</span></summary><div class="more-menu">${more}<button onclick="view('${encodeURIComponent(v.atd)}')">Ver prontuário completo</button><button onclick="openHistory('${encodeURIComponent(v.atd)}')">Ver histórico</button></div></details></div></td></tr>`}
+
+function _garantirEstiloOverlayLancamentoEsisla() {
+    if (document.getElementById('esislaLaunchAnimStyle')) return;
+    const st = document.createElement('style');
+    st.id = 'esislaLaunchAnimStyle';
+    st.textContent = `
+      @keyframes esislaSpinPulse { 0% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(180deg) scale(1.08); } 100% { transform: rotate(360deg) scale(1); } }
+      @keyframes esislaFadeIn { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+      #esislaLaunchOverlay {
+        position: fixed; inset: 0; z-index: 99999; background: rgba(15, 23, 42, 0.56);
+        backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 16px;
+      }
+      .esisla-launch-card {
+        width: min(490px, 95vw); background: #FFFFFF; border-radius: 20px; padding: 24px 26px;
+        box-shadow: 0 24px 64px rgba(15, 23, 42, 0.34); border: 1.5px solid #E2E8F0;
+        animation: esislaFadeIn 0.24s ease-out; text-align: center;
+      }
+      .esisla-launch-orb {
+        width: 58px; height: 58px; margin: 0 auto 14px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center; font-size: 26px;
+        background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%); border: 2.5px solid #3B82F6;
+      }
+      .esisla-launch-orb.running { animation: esislaSpinPulse 1.8s linear infinite; }
+      .esisla-launch-orb.success { background: #ECFDF5; border-color: #10B981; animation: none; }
+      .esisla-launch-orb.error { background: #FEF2F2; border-color: #EF4444; animation: none; }
+      .esisla-launch-bar { height: 7px; background: #E2E8F0; border-radius: 999px; overflow: hidden; margin: 14px 0 12px; }
+      .esisla-launch-bar-fill { height: 100%; width: 15%; background: linear-gradient(90deg, #2563EB, #10B981); transition: width 0.35s ease; }
+      .esisla-launch-bar-fill.error { background: #EF4444; }
+      .esisla-launch-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 14px; }
+      .esisla-step-chip { font-size: 10px; font-weight: 700; padding: 5px 4px; border-radius: 8px; background: #F1F5F9; color: #64748B; }
+      .esisla-step-chip.active { background: #DBEAFE; color: #1D4ED8; }
+      .esisla-step-chip.done { background: #DCFCE7; color: #047857; }
+      .esisla-step-chip.error { background: #FEE2E2; color: #B91C1C; }
+    `;
+    document.head.appendChild(st);
+}
+
+function abrirOverlayLancamentoEsisla(servidor, protocolo) {
+    _garantirEstiloOverlayLancamentoEsisla();
+    fecharOverlayLancamentoEsisla();
+    const ov = document.createElement('div');
+    ov.id = 'esislaLaunchOverlay';
+    ov.innerHTML = `
+      <div class="esisla-launch-card">
+        <div id="esislaLaunchOrb" class="esisla-launch-orb running">⚡</div>
+        <h3 id="esislaLaunchTitle" style="margin:0 0 6px;font-size:17px;color:#0F172A;font-weight:900;">Iniciando lançamento no e-SISLA...</h3>
+        <p id="esislaLaunchDetail" style="margin:0;font-size:12.5px;color:#475569;line-height:1.45;">Preparando ficha de <strong>${esc(servidor || 'Servidor')}</strong> (Prot. <strong>${esc(protocolo || '—')}</strong>)</p>
+        <div class="esisla-launch-bar"><div id="esislaLaunchBarFill" class="esisla-launch-bar-fill"></div></div>
+        <div class="esisla-launch-steps">
+          <div class="esisla-step-chip active" data-step="prep">1. Ficha</div>
+          <div class="esisla-step-chip" data-step="login">2. Login</div>
+          <div class="esisla-step-chip" data-step="navegacao">3. Perícia</div>
+          <div class="esisla-step-chip" data-step="preenchimento">4. Laudo</div>
+          <div class="esisla-step-chip" data-step="conclusao">5. Concluir</div>
+        </div>
+        <div id="esislaLaunchAlertBox" style="display:none;text-align:left;background:#FEF2F2;border:1.5px solid #FCA5A5;color:#991B1B;border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.45;margin-bottom:12px;"></div>
+        <button type="button" class="btn btn-outline" onclick="fecharOverlayLancamentoEsisla()" style="min-width:120px;font-weight:700;">Fechar</button>
+      </div>
+    `;
+    document.body.appendChild(ov);
+}
+
+function atualizarOverlayLancamentoEsisla(step, status, title, detail) {
+    const ov = document.getElementById('esislaLaunchOverlay');
+    if (!ov) return;
+    const orb = document.getElementById('esislaLaunchOrb');
+    const tit = document.getElementById('esislaLaunchTitle');
+    const det = document.getElementById('esislaLaunchDetail');
+    const fill = document.getElementById('esislaLaunchBarFill');
+    const alertBox = document.getElementById('esislaLaunchAlertBox');
+    const order = ['prep', 'login', 'navegacao', 'busca', 'preenchimento', 'conclusao'];
+    const mapChip = { prep: 'prep', login: 'login', navegacao: 'navegacao', busca: 'navegacao', preenchimento: 'preenchimento', conclusao: 'conclusao' };
+    const pctMap = { prep: 18, login: 35, navegacao: 55, busca: 68, preenchimento: 84, conclusao: 100 };
+
+    if (tit && title) tit.textContent = title;
+    if (det && detail) det.textContent = detail;
+    if (fill) {
+        fill.style.width = `${status === 'success' ? 100 : (pctMap[step] || 50)}%`;
+        fill.classList.toggle('error', status === 'error');
+    }
+
+    const activeChipKey = mapChip[step] || 'prep';
+    const activeIdx = order.indexOf(step);
+    ov.querySelectorAll('.esisla-step-chip').forEach(ch => {
+        const k = ch.dataset.step;
+        ch.classList.remove('active', 'done', 'error');
+        if (status === 'success') {
+            ch.classList.add('done');
+        } else if (status === 'error' && k === activeChipKey) {
+            ch.classList.add('error');
+        } else if (k === activeChipKey) {
+            ch.classList.add('active');
+        } else if (order.indexOf(k) < activeIdx) {
+            ch.classList.add('done');
+        }
+    });
+
+    if (orb) {
+        orb.classList.remove('running', 'success', 'error');
+        if (status === 'success') { orb.classList.add('success'); orb.textContent = '✅'; }
+        else if (status === 'error') { orb.classList.add('error'); orb.textContent = '⚠️'; }
+        else { orb.classList.add('running'); orb.textContent = '⚡'; }
+    }
+    if (alertBox) {
+        if (status === 'error') {
+            alertBox.innerHTML = `<strong>⚠️ Atenção:</strong> ${esc(detail || title || 'Ocorreu um erro durante o lançamento no e-SISLA.')}`;
+            alertBox.style.display = 'block';
+        } else {
+            alertBox.style.display = 'none';
+        }
+    }
+}
+
+function fecharOverlayLancamentoEsisla() {
+    document.getElementById('esislaLaunchOverlay')?.remove();
+}
+window.fecharOverlayLancamentoEsisla = fecharOverlayLancamentoEsisla;
+
+async function lancarNoEsislaDireto(enc, btnEl) {
+    const id = decodeURIComponent(enc);
+    const rec = find(id);
+    if (!rec) return;
+
+    const extAtiva = document.documentElement.getAttribute('data-ambiental-extension') === 'active';
+    if (!extAtiva) {
+        alert('A extensão "Ambiental ⚡ e-SISLA AutoFill" não foi detectada neste navegador.\n\nInstale/ative a pasta extensao_esisla em chrome://extensions (Modo do desenvolvedor → Carregar sem compactação) para lançar em 1 clique.');
+        return;
+    }
+
+    const vInit = values(rec);
+    abrirOverlayLancamentoEsisla(vInit.patient, vInit.atd || id);
+
+    const origHtml = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = '<span>⏳ Enviando...</span>';
+    }
+
+    try {
+        let full = rec;
+        if (rec.__source === 'server' && !rec.payload) {
+            const resp = await AmbientalAuth.authFetch('/api/atendimentos/' + encodeURIComponent(id), { cache: 'no-store' });
+            const body = await resp.json().catch(() => null);
+            if (resp.ok && body?.success && body?.data?.payload) {
+                full = { ...rec, ...body.data.payload, payload: body.data.payload };
+            }
+        }
+
+        let fichaTexto = full.ficha_esisla || full.aux?.fichaEsisla || full.payload?.ficha_esisla || full.payload?.aux?.fichaEsisla || '';
+        if (!fichaTexto || String(fichaTexto).trim().length < 40) {
+            atualizarOverlayLancamentoEsisla('prep', 'progress', 'Gerando ficha e-SISLA estruturada...', 'Montando campos oficiais antes de enviar para o e-SISLA...');
+            const payloadAi = normalizeRecordPayload(full);
+            const rAi = await AmbientalAuth.authFetch('/api/ai/esisla', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payloadAi)
+            });
+            const dAi = await rAi.json().catch(() => null);
+            if (rAi.ok && dAi?.ficha_esisla) {
+                fichaTexto = dAi.ficha_esisla;
+                full.ficha_esisla = fichaTexto;
+                if (full.aux) full.aux.fichaEsisla = fichaTexto;
+            }
+        }
+
+        const v = values(full);
+        const aux = full.aux || full.payload?.aux || {};
+        const proto = String(v.atd || full.protocolo || aux.protocolo || id).trim();
+        const tipoPericiaStr = String(aux.finalidade || aux.tipoPericia || aux.motivoPericia || 'LICENÇA').trim();
+        const parecerUp = String(v.parecer || '').toUpperCase();
+        const flPfinal = parecerUp.includes('CONTR') ? 'C' : 'F';
+        const dtDocRaw = String(full.dataDocumento || aux.dataDocumento || '').trim();
+        const dtIniBr = /^\d{4}-\d{2}-\d{2}$/.test(dtDocRaw)
+            ? dtDocRaw.split('-').reverse().join('/')
+            : dtDocRaw;
+        const cid1 = String(v.cid || full.cid || aux.cid || '').replace('.', '').trim().toUpperCase();
+        const secList = Array.isArray(full.cidsSecundarios) ? full.cidsSecundarios : (Array.isArray(aux.cidsSecundarios) ? aux.cidsSecundarios : []);
+        const cid2Raw = secList[0] ? (typeof secList[0] === 'object' ? (secList[0].cid || '') : String(secList[0])) : '';
+        const cid2 = cid2Raw.replace('.', '').trim().toUpperCase();
+        const ques = Array.isArray(v.ques) ? v.ques : [];
+        const qVal = (idx) => (String(ques[idx]?.resposta || 'Sim').toLowerCase().startsWith('n') ? 'N' : 'S');
+
+        const extBlock = (lbl, nextLbl) => {
+            if (!fichaTexto) return '';
+            const rx = new RegExp(lbl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':?\\s*\\n([\\s\\S]*?)(?:\\n\\s*' + nextLbl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '|$)', 'i');
+            const m = fichaTexto.match(rx);
+            return m ? m[1].trim() : '';
+        };
+
+        const descCid1 = (fichaTexto.match(/^Descrição:\s*(.+)$/m) || [])[1]?.trim() || String(aux.cidDescricao || v.doenca || '').trim();
+        const descCid2 = (fichaTexto.match(/^Descrição Secundária:\s*(.+)$/m) || [])[1]?.trim() || (secList[0] && typeof secList[0] === 'object' ? String(secList[0].descricao || '').trim() : '');
+        const efGeralTxt = extBlock('(*) Exame Físico Geral', 'Descrição das Alterações') || full.exameFisicoDescricao || '';
+        const altClinTxt = extBlock('Descrição das Alterações Clínicas encontradas e Relato dos Exames Complementares', '(*) Descrição da(s) Limitação') || v.exam || '';
+        const exApresFull = [efGeralTxt, altClinTxt].filter(Boolean).join('\n\n');
+        const hdaDocsTxt = extBlock('Atestado/Relatório/Exames Complementares', 'Pressão Arterial') || aux.obsDocumentos || 'Em anexo.';
+
+        const payloadExt = {
+            protocolo: proto,
+            atendimentoId: id,
+            servidor: v.patient || 'Servidor',
+            paciente: v.patient || 'Servidor',
+            tipoPericia: tipoPericiaStr,
+            ultima_licenca_fim: aux.ultimaLicencaFim || aux.dadosFichaVinculada?.ultimaLicencaFim || '',
+            campos_esisla: {
+                'voMedico.parRlCat': extBlock('(*) Queixa e Duração', 'Antecedentes Mórbidos') || v.q || '',
+                'voMedico.parRlAp': extBlock('Antecedentes Mórbidos', 'Atestado/Relatório') || v.hist || 'Nega antecedentes mórbidos relevantes.',
+                'voMedico.parRlHda': hdaDocsTxt,
+                'voMedico.parRlExApres': exApresFull,
+                'voMedico.parRlReqExComp': extBlock('(*) Descrição da(s) Limitação(ções) Física(s) e/ou Mental(is) encontrada(s)', '(*) Parecer Médico') || v.lim || '',
+                'voResult.numCrm': '',
+                'voResult.strNomeMedico': String(aux.medicoAssistenteNome || '').trim(),
+                'voMedico.lgPressArterialMax': String(full.pressaoSistolica || aux.pressaoSistolica || '120'),
+                'voMedico.lgPressArterialMin': String(full.pressaoDiastolica || aux.pressaoDiastolica || '80'),
+                'voMedico.lgPulsacao': String(full.pulso || aux.pulso || '80'),
+                'voMedico.lgAltura': String(full.altura || aux.altura || '00'),
+                'voMedico.lgPeso': String(full.peso || aux.peso || '00'),
+                'lgPressArterialMax': String(full.pressaoSistolica || aux.pressaoSistolica || '120'),
+                'lgPressArterialMin': String(full.pressaoDiastolica || aux.pressaoDiastolica || '80'),
+                'lgPulsacao': String(full.pulso || aux.pulso || '80'),
+                'lgAltura': String(full.altura || aux.altura || '00'),
+                'lgPeso': String(full.peso || aux.peso || '00'),
+                'fl_d_prev': qVal(0),
+                'fl_limit': qVal(1),
+                'fl_imped': qVal(2),
+                'voResult.voParecerFinal.flPfinal': flPfinal,
+                'voResult.voParecerFinal.qtDiasPm': flPfinal === 'C' ? '0' : String(v.dias || '1'),
+                'voResult.voParecerFinal.dtIniPm': dtIniBr,
+                'cdCidPm': cid1,
+                'nmCidPm': descCid1,
+                'voResult.voParecerFinal.cdCidPm': cid1,
+                'voResult.voParecerFinal.nmCidPm': descCid1,
+                'cdCid2Pm': cid2,
+                'nmCid2Pm': descCid2,
+                'voResult.voParecerFinal.cdCid2Pm': cid2,
+                'voResult.voParecerFinal.nmCid2Pm': descCid2,
+                'voMedico.parRlComp': extBlock('(*) Justificativa Parecer Médico', '(*) Parecer Final') || v.just || ''
+            }
+        };
+
+        const medicoClean = String(v.doctor || '').replace(/\s*-\s*CRM.*$/i, '').replace(/\s*CRM[:\s]*\d+.*$/i, '').trim();
+        atualizarOverlayLancamentoEsisla('login', 'progress', 'Conectando à aba do e-SISLA...', `Verificando sessão e médico responsável (${medicoClean || 'Perito'})...`);
+        window.postMessage({
+            type: 'AMBIENTAL_LANCAR_ESISLA_DIRETO',
+            payload: payloadExt,
+            atendimentoId: id,
+            tipoPericia: tipoPericiaStr,
+            medicoEsperado: medicoClean,
+            crmEsperado: String(v.crm || '').trim()
+        }, '*');
+    } catch (e) {
+        console.error('Erro ao lançar direto no e-SISLA:', e);
+        atualizarOverlayLancamentoEsisla('prep', 'error', 'Falha ao iniciar lançamento', e.message || 'Erro inesperado ao preparar ficha.');
+    } finally {
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerHTML = origHtml;
+        }
+    }
+}
+window.lancarNoEsislaDireto = lancarNoEsislaDireto;
+
+// Exportar resultados efetivamente preenchidos/concluídos no e-SISLA (CSV compatível com Excel)
+function _baixarResultadosEsislaCSV(rows) {
+    if (!Array.isArray(rows) || !rows.length) {
+        alert('Nenhum resultado lançado no e-SISLA foi registrado ainda nesta estação.');
+        return;
+    }
+    const cols = [
+        'data_hora', 'protocolo', 'servidor', 'medico_perito', 'crm', 'tipo_pericia',
+        'parecer_final', 'dias_concedidos', 'data_inicio', 'cid_primario', 'cid_primario_desc',
+        'cid_secundario', 'cid_secundario_desc', 'sobreposicao_ajuste', 'status', 'queixa_resumo', 'justificativa'
+    ];
+    const header = [
+        'Data/Hora', 'Protocolo', 'Colaborador', 'Médico Perito', 'CRM', 'Tipo Perícia',
+        'Parecer Final', 'Dias Concedidos', 'Data Início', 'CID 1', 'Descrição CID 1',
+        'CID 2', 'Descrição CID 2', 'Ajuste Sobreposição', 'Status', 'Queixa (Resumo)', 'Justificativa'
+    ];
+    const escCsv = (val) => '"' + String(val ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
+    const lines = [header.map(escCsv).join(';')];
+    rows.forEach(r => lines.push(cols.map(k => escCsv(r[k])).join(';')));
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `resultados_esisla_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    if (typeof toast === 'function') toast(`📊 ${rows.length} resultado(s) do e-SISLA exportado(s) em CSV!`, 'success');
+}
+
+function exportarResultadosEsislaCSV() {
+    const extAtiva = document.documentElement.getAttribute('data-ambiental-extension') === 'active';
+    if (!extAtiva) {
+        const localCache = Array.isArray(window.__ambientalResultadosEsislaCache) ? window.__ambientalResultadosEsislaCache : [];
+        if (localCache.length) { _baixarResultadosEsislaCSV(localCache); return; }
+        alert('Ative a extensão "Ambiental ⚡ e-SISLA AutoFill" neste navegador para coletar e exportar os resultados lançados no e-SISLA.');
+        return;
+    }
+    window.__aguardandoExportResultadosEsisla = true;
+    window.postMessage({ type: 'AMBIENTAL_SOLICITAR_EXPORT_RESULTADOS' }, '*');
+}
+window.exportarResultadosEsislaCSV = exportarResultadosEsislaCSV;
+
+// Listener de progresso em tempo real, erros e exportação de resultados (sem alterar status do atendimento no Ambiental ainda)
+if (typeof window !== 'undefined' && !window.__ambientalEsislaCallbackHooked) {
+    window.__ambientalEsislaCallbackHooked = true;
+    window.__ambientalResultadosEsislaCache = [];
+    window.addEventListener('message', (event) => {
+        if (event.source !== window || !event.data || typeof event.data !== 'object') return;
+        if (event.data.type === 'AMBIENTAL_LANCAR_ESISLA_ACK' && !event.data.ok) {
+            atualizarOverlayLancamentoEsisla('login', 'error', 'Não foi possível comunicar com a extensão', event.data.error || 'Recarregue a extensão em chrome://extensions.');
+        } else if (event.data.type === 'AMBIENTAL_ESISLA_MISSAO_EVENTO') {
+            atualizarOverlayLancamentoEsisla(event.data.step, event.data.status, event.data.title, event.data.detail);
+            if (event.data.resultado) {
+                window.__ambientalResultadosEsislaCache.unshift({ data_hora: new Date().toISOString(), ...event.data.resultado });
+            }
+            if (event.data.status === 'error') {
+                if (window.__loteEsislaAtivo) {
+                    const runningItem = (window.__filaLancamentoEsisla || []).find(x => x.execStatus === 'running');
+                    _atualizarProgressoLoteUI({
+                        protocolo: event.data.protocolo || runningItem?.protocolo || '',
+                        servidor: event.data.servidor || runningItem?.servidor || '',
+                        itemStatus: 'erro',
+                        detail: [event.data.title, event.data.detail].filter(Boolean).join(' — ')
+                    });
+                }
+                if (typeof toast === 'function') {
+                    toast(`⚠️ ${event.data.title || 'Erro no lançamento e-SISLA'}`, 'error');
+                }
+            }
+        } else if (event.data.type === 'AMBIENTAL_EXPORT_RESULTADOS_DATA' && window.__aguardandoExportResultadosEsisla) {
+            window.__aguardandoExportResultadosEsisla = false;
+            _baixarResultadosEsislaCSV(event.data.resultados || []);
+        } else if (event.data.type === 'AMBIENTAL_ESISLA_LOTE_STATUS') {
+            _atualizarProgressoLoteUI(event.data);
+        } else if (event.data.type === 'AMBIENTAL_ESISLA_LOTE_CONCLUIDO') {
+            _finalizarProgressoLoteUI(event.data);
+        }
+    });
+}
+
+// =========================================================================
+// FILA DE LANÇAMENTO EM LOTE NO E-SISLA COM AUDITORIA PRÉ-VOO DPME + EDIÇÃO INLINE
+// =========================================================================
+window.__filaLancamentoEsisla = window.__filaLancamentoEsisla || [];
+window.__loteEsislaAtivo = null;
+window.__filaEditandoId = null;
+window.__filaEditorAbaAtiva = 'campos';
+window.__filaEditorTextoTocado = false;
+
+function _montarPayloadItemEsisla(full, id, fichaTexto) {
+    const v = values(full);
+    const aux = full.aux || full.payload?.aux || {};
+    const proto = String(full.protocolo || aux.protocolo || v.atd || id).trim();
+    const tipoPericiaStr = String(aux.finalidade || aux.tipoPericia || aux.motivoPericia || 'LICENÇA').trim();
+    const parecerUp = String(full.parecer || aux.parecer || v.parecer || '').toUpperCase();
+    const flPfinal = parecerUp.includes('CONTR') ? 'C' : 'F';
+    const dtDocRaw = String(full.dataDocumento || aux.dataDocumento || '').trim();
+    const dtIniBr = /^\d{4}-\d{2}-\d{2}$/.test(dtDocRaw) ? dtDocRaw.split('-').reverse().join('/') : dtDocRaw;
+    const cid1 = String(full.cid || aux.cid || v.cid || '').replace('.', '').trim().toUpperCase();
+    const secList = Array.isArray(full.cidsSecundarios) ? full.cidsSecundarios : (Array.isArray(aux.cidsSecundarios) ? aux.cidsSecundarios : []);
+    const cid2Raw = secList[0] ? (typeof secList[0] === 'object' ? (secList[0].cid || '') : String(secList[0])) : '';
+    const cid2 = cid2Raw.replace('.', '').trim().toUpperCase();
+    const ques = Array.isArray(full.quesitos) && full.quesitos.length ? full.quesitos : (Array.isArray(v.ques) ? v.ques : []);
+    const qVal = (idx) => (String(ques[idx]?.resposta || 'Sim').toLowerCase().startsWith('n') ? 'N' : 'S');
+    const extBlock = (lbl, nextLbl) => {
+        if (!fichaTexto) return '';
+        const rx = new RegExp(lbl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':?\\s*\\n([\\s\\S]*?)(?:\\n\\s*' + nextLbl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '|$)', 'i');
+        const m = fichaTexto.match(rx);
+        return m ? m[1].trim() : '';
+    };
+    const descCid1 = (fichaTexto.match(/^Descrição:\s*(.+)$/m) || [])[1]?.trim() || String(aux.cidDescricao || v.doenca || '').trim();
+    const descCid2 = (fichaTexto.match(/^Descrição Secundária:\s*(.+)$/m) || [])[1]?.trim() || (secList[0] && typeof secList[0] === 'object' ? String(secList[0].descricao || '').trim() : '');
+    const efGeralTxt = extBlock('(*) Exame Físico Geral', 'Descrição das Alterações') || full.exameFisicoDescricao || aux.exameFisicoDescricao || '';
+    const altClinTxt = extBlock('Descrição das Alterações Clínicas encontradas e Relato dos Exames Complementares', '(*) Descrição da(s) Limitação') || full.alteracoesClinicasExames || v.exam || '';
+    const exApresFull = [efGeralTxt, altClinTxt].filter(Boolean).join('\n\n');
+    const hdaDocsTxt = extBlock('Atestado/Relatório/Exames Complementares', 'Pressão Arterial') || aux.obsDocumentos || 'Em anexo.';
+    const medicoClean = String(v.doctor || '').replace(/\s*-\s*CRM.*$/i, '').replace(/\s*CRM[:\s]*\d+.*$/i, '').trim();
+    const diasEff = String(full.diasSolicitados ?? aux.diasSolicitados ?? v.dias ?? '1').trim();
+
+    return {
+        atendimentoId: id,
+        protocolo: proto,
+        servidor: v.patient || 'Servidor',
+        tipoPericia: tipoPericiaStr,
+        medicoEsperado: medicoClean,
+        crmEsperado: String(v.crm || '').trim(),
+        payload: {
+            protocolo: proto,
+            atendimentoId: id,
+            servidor: v.patient || 'Servidor',
+            paciente: v.patient || 'Servidor',
+            tipoPericia: tipoPericiaStr,
+            ultima_licenca_fim: aux.ultimaLicencaFim || aux.dadosFichaVinculada?.ultimaLicencaFim || '',
+            campos_esisla: {
+                'voMedico.parRlCat': extBlock('(*) Queixa e Duração', 'Antecedentes Mórbidos') || full.queixaDuracao || v.q || '',
+                'voMedico.parRlAp': extBlock('Antecedentes Mórbidos', 'Atestado/Relatório') || full.historicoPregresso || v.hist || 'Nega antecedentes mórbidos relevantes.',
+                'voMedico.parRlHda': hdaDocsTxt,
+                'voMedico.parRlExApres': exApresFull,
+                'voMedico.parRlReqExComp': extBlock('(*) Descrição da(s) Limitação(ções) Física(s) e/ou Mental(is) encontrada(s)', '(*) Parecer Médico') || full.descLimitacao || v.lim || '',
+                'voResult.numCrm': String(aux.crmCro || full.crmCro || '').trim(),
+                'voResult.strNomeMedico': String(aux.medicoAssistenteNome || full.medicoAssistenteNome || '').trim(),
+                'voMedico.lgPressArterialMax': String(full.pressaoSistolica || aux.pressaoSistolica || '120'),
+                'voMedico.lgPressArterialMin': String(full.pressaoDiastolica || aux.pressaoDiastolica || '80'),
+                'voMedico.lgPulsacao': String(full.pulso || aux.pulso || '80'),
+                'voMedico.lgAltura': String(full.altura || aux.altura || '00'),
+                'voMedico.lgPeso': String(full.peso || aux.peso || '00'),
+                'lgPressArterialMax': String(full.pressaoSistolica || aux.pressaoSistolica || '120'),
+                'lgPressArterialMin': String(full.pressaoDiastolica || aux.pressaoDiastolica || '80'),
+                'lgPulsacao': String(full.pulso || aux.pulso || '80'),
+                'lgAltura': String(full.altura || aux.altura || '00'),
+                'lgPeso': String(full.peso || aux.peso || '00'),
+                'fl_d_prev': qVal(0),
+                'fl_limit': qVal(1),
+                'fl_imped': qVal(2),
+                'voResult.voParecerFinal.flPfinal': flPfinal,
+                'voResult.voParecerFinal.qtDiasPm': flPfinal === 'C' ? '0' : (diasEff || '1'),
+                'voResult.voParecerFinal.dtIniPm': dtIniBr,
+                'cdCidPm': cid1,
+                'nmCidPm': descCid1,
+                'voResult.voParecerFinal.cdCidPm': cid1,
+                'voResult.voParecerFinal.nmCidPm': descCid1,
+                'cdCid2Pm': cid2,
+                'nmCid2Pm': descCid2,
+                'voResult.voParecerFinal.cdCid2Pm': cid2,
+                'voResult.voParecerFinal.nmCid2Pm': descCid2,
+                'voMedico.parRlComp': extBlock('(*) Justificativa Parecer Médico', '(*) Parecer Final') || full.justificativa || v.just || ''
+            }
+        }
+    };
+}
+
+function atualizarChipTopoFilaEsisla() {
+    const list = window.__filaLancamentoEsisla || [];
+    const cntEl = document.getElementById('filaEsislaTopCount');
+    const subEl = document.getElementById('filaEsislaTopSub');
+    const chip = document.getElementById('filaEsislaTopChip');
+    const bloq = list.filter(x => !x.audit?.auditado_adm && !x.audit?.auditoria_nula && x.audit?.status_fila === 'BLOQUEADA').length;
+    const aptas = list.filter(x => x.audit?.auditado_adm || x.audit?.auditoria_nula || x.audit?.status_fila === 'APTA').length;
+    if (cntEl) cntEl.textContent = `Fila e-SISLA (${list.length})`;
+    if (subEl) {
+        if (!list.length) subEl.textContent = 'Auditoria pré-voo DPME';
+        else if (bloq > 0) subEl.textContent = `⚠️ ${bloq} ficha(s) com erro · ${aptas} pronta(s)`;
+        else subEl.textContent = `🟢 ${aptas} pronta(s) p/ lançar`;
+    }
+    if (chip) {
+        if (bloq > 0) {
+            chip.style.borderColor = '#EF4444';
+            chip.style.background = 'linear-gradient(135deg,#FEF2F2 0%,#FEE2E2 100%)';
+            if (cntEl) cntEl.style.color = '#991B1B';
+            if (subEl) subEl.style.color = '#B91C1C';
+        } else {
+            chip.style.borderColor = '#10B981';
+            chip.style.background = 'linear-gradient(135deg,#ECFDF5 0%,#F0FDF4 100%)';
+            if (cntEl) cntEl.style.color = '#065F46';
+            if (subEl) subEl.style.color = '#047857';
+        }
+    }
+}
+
+async function _carregarEAuditarRegistrosParaFila(ids, forceFresh = false) {
+    const carregados = [];
+    for (const rawId of ids) {
+        const rec = find(rawId);
+        if (!rec) continue;
+        let full = rec;
+        if (rec.__source === 'server' && (forceFresh || !rec.payload)) {
+            try {
+                const resp = await AmbientalAuth.authFetch('/api/atendimentos/' + encodeURIComponent(rec.id || rawId), { cache: 'no-store' });
+                const body = await resp.json().catch(() => null);
+                if (resp.ok && body?.success && body?.data?.payload) {
+                    full = { ...rec, ...body.data.payload, id: body.data.id || rec.id, atendimento: body.data.atendimento || rec.atendimento, payload: body.data.payload };
+                }
+            } catch (_) {}
+        }
+        const v = values(full);
+        const aux = full.aux || full.payload?.aux || {};
+        const fichaTxt = full.ficha_esisla || aux.fichaEsisla || full.payload?.ficha_esisla || full.payload?.aux?.fichaEsisla || '';
+        carregados.push({
+            id: String(rawId),
+            full,
+            fichaTexto: fichaTxt,
+            protocolo: String(v.atd || full.protocolo || aux.protocolo || rawId).trim(),
+            servidor: v.patient || 'Paciente não informado',
+            medico: String(v.doctor || '').replace(/\s*-\s*CRM.*$/i, '').replace(/\s*CRM[:\s]*\d+.*$/i, '').trim(),
+            cid: String(v.cid || full.cid || aux.cid || '').trim(),
+            dias: String(v.dias || '').trim(),
+            parecer: String(v.parecer || '').trim(),
+            data_documento: String(full.dataDocumento || aux.dataDocumento || '').trim(),
+            status: statusOf(full),
+            serverId: String(full.id || rec.id || rawId),
+            fila_adm_auditado: Boolean(full.fila_adm_auditado || aux.filaAdmAuditado || full.payload?.fila_adm_auditado || full.payload?.aux?.filaAdmAuditado)
+        });
+    }
+    if (!carregados.length) return [];
+
+    // Auditoria Pré-Voo DPME no backend (determinística, 0 custo de IA; fichas editadas pelo ADM vêm com auditoria nula/liberada)
+    let auditMap = {};
+    try {
+        const rAud = await AmbientalAuth.authFetch('/api/ai/auditar-lote-esisla', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                itens: carregados.map(c => ({
+                    id: c.id,
+                    protocolo: c.protocolo,
+                    ficha_esisla: c.fichaTexto,
+                    cid: c.cid,
+                    dias: c.dias,
+                    parecer: c.parecer,
+                    data_documento: c.data_documento,
+                    status: c.status,
+                    fila_adm_auditado: c.fila_adm_auditado,
+                    payload: c.full
+                }))
+            })
+        });
+        const dAud = await rAud.json().catch(() => null);
+        if (rAud.ok && dAud?.success && Array.isArray(dAud.data?.resultados)) {
+            dAud.data.resultados.forEach(ar => { auditMap[String(ar.id)] = ar; });
+        }
+    } catch (e) {
+        console.warn('Falha ao chamar /api/ai/auditar-lote-esisla:', e);
+    }
+
+    return carregados.map(c => {
+        const aud = auditMap[c.id] || (c.fila_adm_auditado ? {
+            status_fila: 'APTA',
+            score: null,
+            auditoria_nula: true,
+            auditado_adm: true,
+            auditado_adm_por: String(c.full?.fila_adm_auditado_por || c.full?.aux?.filaAdmAuditadoPor || 'ADM'),
+            erros_estruturais: [],
+            criticos: [],
+            alertas: [],
+            resumo_motivo: 'Editada e liberada pelo ADM na fila (auditoria dispensada).'
+        } : {
+            status_fila: c.fichaTexto && c.cid ? 'APTA' : 'BLOQUEADA',
+            score: c.fichaTexto ? 95 : 0,
+            erros_estruturais: c.fichaTexto ? [] : ['Ficha e-SISLA não gerada.'],
+            criticos: [],
+            alertas: [],
+            resumo_motivo: c.fichaTexto ? 'Validada' : 'Ficha e-SISLA ausente'
+        });
+        return {
+            ...c,
+            audit: aud,
+            selected: aud.status_fila !== 'BLOQUEADA',
+            execStatus: 'aguardando',
+            execDetail: ''
+        };
+    });
+}
+
+async function adicionarNaFilaLancamentoEsisla(enc, btnEl) {
+    const id = decodeURIComponent(enc);
+    const jaExiste = window.__filaLancamentoEsisla.some(x => String(x.id) === String(id));
+    if (jaExiste) {
+        abrirModalFilaLancamentoEsisla();
+        return;
+    }
+    if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<span>⏳ Auditando...</span>'; }
+    try {
+        const novos = await _carregarEAuditarRegistrosParaFila([id]);
+        if (novos.length) {
+            const it = novos[0];
+            window.__filaLancamentoEsisla.push(it);
+            atualizarChipTopoFilaEsisla();
+            if (typeof render === 'function') render();
+            if (it.audit.auditado_adm || it.audit.auditoria_nula) {
+                if (typeof toast === 'function') toast(`🛡️ ${it.servidor} adicionado à fila (revisado pelo ADM — auditoria dispensada)!`, 'success');
+            } else if (it.audit.status_fila === 'BLOQUEADA') {
+                if (typeof toast === 'function') toast(`🔴 Ficha de ${it.servidor} adicionada com ERROS (${it.audit.resumo_motivo}). Abra a Fila para corrigir inline!`, 'error');
+            } else if (it.audit.status_fila === 'ATENCAO') {
+                if (typeof toast === 'function') toast(`🟡 Ficha de ${it.servidor} adicionada à fila com avisos (Score ${it.audit.score}/100).`, 'info');
+            } else {
+                if (typeof toast === 'function') toast(`🟢 ${it.servidor} adicionado à Fila e-SISLA (Score DPME ${it.audit.score}/100)!`, 'success');
+            }
+        }
+    } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = '<span>✓ Na fila</span>'; }
+    }
+}
+window.adicionarNaFilaLancamentoEsisla = adicionarNaFilaLancamentoEsisla;
+
+async function adicionarTodosFinalizadosFilaEsisla() {
+    const todos = (typeof serverItems !== 'undefined' && Array.isArray(serverItems) ? serverItems : []);
+    const elegiveis = todos
+        .filter(r => statusOf(r) === 'FINALIZADO' && !Boolean(r.esisla_lancado || r.aux?.esislaLancado))
+        .map(r => String(values(r).atd || r.atendimento || r.id || ''))
+        .filter(id => id && !window.__filaLancamentoEsisla.some(x => String(x.id) === id))
+        .slice(0, 30);
+
+    if (!elegiveis.length) {
+        if (typeof toast === 'function') toast('Todos os atendimentos finalizados pendentes já estão na fila.', 'info');
+        return;
+    }
+    const bodyEl = document.getElementById('filaEsislaListaBody');
+    if (bodyEl) bodyEl.innerHTML = `<div style="text-align:center;padding:30px;color:#1D4ED8;font-weight:800;">🔍 Executando auditoria pré-voo DPME em ${elegiveis.length} ficha(s)...</div>`;
+    const novos = await _carregarEAuditarRegistrosParaFila(elegiveis);
+    window.__filaLancamentoEsisla.push(...novos);
+    atualizarChipTopoFilaEsisla();
+    renderModalFilaLancamentoEsisla();
+    if (typeof render === 'function') render();
+}
+window.adicionarTodosFinalizadosFilaEsisla = adicionarTodosFinalizadosFilaEsisla;
+
+async function reauditarFilaLancamentoEsisla() {
+    const ids = window.__filaLancamentoEsisla.map(x => x.id);
+    if (!ids.length) return;
+    window.__filaEditandoId = null;
+    const bodyEl = document.getElementById('filaEsislaListaBody');
+    if (bodyEl) bodyEl.innerHTML = `<div style="text-align:center;padding:30px;color:#1D4ED8;font-weight:800;">🔄 Reauditando ${ids.length} ficha(s) contra normas DPME...</div>`;
+    window.__filaLancamentoEsisla = await _carregarEAuditarRegistrosParaFila(ids, true);
+    atualizarChipTopoFilaEsisla();
+    renderModalFilaLancamentoEsisla();
+}
+window.reauditarFilaLancamentoEsisla = reauditarFilaLancamentoEsisla;
+
+function removerDaFilaLancamentoEsisla(id) {
+    if (String(window.__filaEditandoId || '') === String(id)) {
+        window.__filaEditandoId = null;
+    }
+    window.__filaLancamentoEsisla = window.__filaLancamentoEsisla.filter(x => String(x.id) !== String(id));
+    atualizarChipTopoFilaEsisla();
+    renderModalFilaLancamentoEsisla();
+    if (typeof render === 'function') render();
+}
+window.removerDaFilaLancamentoEsisla = removerDaFilaLancamentoEsisla;
+
+function toggleSelecaoItemFilaEsisla(id, checked) {
+    const it = window.__filaLancamentoEsisla.find(x => String(x.id) === String(id));
+    if (!it) return;
+    if (it.audit?.status_fila === 'BLOQUEADA' && checked) {
+        abrirEditorInlineFilaEsisla(id);
+        if (typeof toast === 'function') toast('✏️ Edite e salve esta ficha na fila para liberá-la automaticamente (auditoria dispensada pelo ADM).', 'info');
+        return;
+    }
+    it.selected = Boolean(checked);
+    renderModalFilaLancamentoEsisla();
+}
+window.toggleSelecaoItemFilaEsisla = toggleSelecaoItemFilaEsisla;
+
+function limparFilaLancamentoEsisla() {
+    window.__filaEditandoId = null;
+    window.__filaLancamentoEsisla = [];
+    atualizarChipTopoFilaEsisla();
+    renderModalFilaLancamentoEsisla();
+    if (typeof render === 'function') render();
+}
+window.limparFilaLancamentoEsisla = limparFilaLancamentoEsisla;
+
+function abrirModalFilaLancamentoEsisla() {
+    const modal = document.getElementById('modalFilaLancamentoEsisla');
+    if (!modal) return;
+    renderModalFilaLancamentoEsisla();
+    modal.style.display = 'flex';
+    modal.classList.add('open');
+}
+window.abrirModalFilaLancamentoEsisla = abrirModalFilaLancamentoEsisla;
+
+function fecharModalFilaLancamentoEsisla() {
+    const modal = document.getElementById('modalFilaLancamentoEsisla');
+    if (!modal) return;
+    modal.style.display = 'none';
+    modal.classList.remove('open');
+}
+window.fecharModalFilaLancamentoEsisla = fecharModalFilaLancamentoEsisla;
+
+// -------------------------------------------------------------------------
+// EDITOR RÁPIDO INLINE NA FILA E-SISLA (PERSISTE NO BD + AUDITORIA NULA ADM)
+// -------------------------------------------------------------------------
+function _normalizarDataParaIsoInput(dtRaw) {
+    const s = String(dtRaw || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+    return '';
+}
+
+function _formatarIsoParaBrFila(dtIso) {
+    const s = String(dtIso || '').trim();
+    if (/^\d{2}\/\d{2}\/\d{4}$/.test(s)) return s;
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+    const hoje = new Date();
+    const dd = String(hoje.getDate()).padStart(2, '0');
+    const mm = String(hoje.getMonth() + 1).padStart(2, '0');
+    return `${dd}/${mm}/${hoje.getFullYear()}`;
+}
+
+function _extrairCamposEditorFila(item) {
+    const full = item.full || {};
+    const aux = full.aux || full.payload?.aux || {};
+    const v = values(full);
+    const ft = String(item.fichaTexto || full.ficha_esisla || aux.fichaEsisla || '').trim();
+    const extBlock = (lbl, nextLbl) => {
+        if (!ft) return '';
+        const rx = new RegExp(lbl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':?\\s*\\n([\\s\\S]*?)(?:\\n\\s*' + nextLbl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '|$)', 'i');
+        const m = ft.match(rx);
+        return m ? m[1].trim() : '';
+    };
+
+    const parecerRaw = String(item.parecer || full.parecer || aux.parecer || v.parecer || '').toUpperCase();
+    const parecerNorm = parecerRaw.includes('CONTR') ? 'CONTRÁRIO' : 'FAVORÁVEL';
+
+    const secList = Array.isArray(full.cidsSecundarios) ? full.cidsSecundarios : (Array.isArray(aux.cidsSecundarios) ? aux.cidsSecundarios : []);
+    const cid2Obj = secList[0];
+    const cid2 = cid2Obj ? (typeof cid2Obj === 'object' ? String(cid2Obj.cid || '').trim() : String(cid2Obj).trim()) : '';
+    const cid2Desc = (ft.match(/^Descrição Secundária:\s*(.+)$/m) || [])[1]?.trim()
+        || (cid2Obj && typeof cid2Obj === 'object' ? String(cid2Obj.descricao || '').trim() : '');
+
+    const ques = Array.isArray(full.quesitos) && full.quesitos.length ? full.quesitos : (Array.isArray(v.ques) ? v.ques : []);
+    const parseQuesito = (num, idx) => {
+        if (ft) {
+            const mq = ft.match(new RegExp(`^${num}\\)[^\\n\\r]*\\b(Sim|N[ãa]o)\\s*$`, 'im'));
+            if (mq) return mq[1].toLowerCase().startsWith('n') ? 'Não' : 'Sim';
+        }
+        const raw = String(ques[idx]?.resposta || '').trim().toLowerCase();
+        if (raw.startsWith('n')) return 'Não';
+        if (raw.startsWith('s')) return 'Sim';
+        return (num === 3 && parecerNorm === 'CONTRÁRIO') ? 'Não' : 'Sim';
+    };
+
+    const tipoRaw = String(aux.finalidade || aux.tipoPericia || aux.motivoPericia || 'LICENÇA').toUpperCase();
+    let tipoPericia = 'LICENÇA';
+    if (tipoRaw.includes('RECON')) tipoPericia = 'RECONSIDERAÇÃO';
+    else if (tipoRaw.includes('RECUR')) tipoPericia = 'RECURSO LTS';
+
+    const dataIso = _normalizarDataParaIsoInput(item.data_documento || full.dataDocumento || aux.dataDocumento || '');
+    const diasVal = parecerNorm === 'CONTRÁRIO'
+        ? String(item.dias || full.diasSolicitados || aux.diasSolicitados || '0').trim()
+        : String(item.dias || full.diasSolicitados || aux.diasSolicitados || v.dias || '').trim();
+
+    return {
+        protocolo: String(item.protocolo || full.protocolo || aux.protocolo || '').trim(),
+        tipoPericia,
+        parecer: parecerNorm,
+        dias: diasVal,
+        dataDocumento: dataIso,
+        cid: String(item.cid || full.cid || aux.cid || v.cid || '').trim().toUpperCase(),
+        cidDescricao: (ft.match(/^Descrição:\s*(.+)$/m) || [])[1]?.trim() || String(aux.cidDescricao || v.doenca || '').trim(),
+        cid2: cid2.toUpperCase(),
+        cid2Descricao: cid2Desc,
+        q1: parseQuesito(1, 0),
+        q2: parseQuesito(2, 1),
+        q3: parseQuesito(3, 2),
+        queixaDuracao: extBlock('(*) Queixa e Duração', 'Antecedentes Mórbidos') || full.queixaDuracao || aux.queixaDuracao || v.q || '',
+        antecedentes: extBlock('Antecedentes Mórbidos', 'Atestado/Relatório') || full.historicoPregresso || aux.historicoPregresso || v.hist || 'Nega antecedentes mórbidos relevantes.',
+        atestadoDocs: extBlock('Atestado/Relatório/Exames Complementares', 'Pressão Arterial') || aux.obsDocumentos || 'Em anexo.',
+        exameFisicoGeral: extBlock('(*) Exame Físico Geral', 'Descrição das Alterações') || full.exameFisicoDescricao || aux.exameFisicoDescricao || '',
+        alteracoesClinicas: extBlock('Descrição das Alterações Clínicas encontradas e Relato dos Exames Complementares', '(*) Descrição da(s) Limitação') || full.alteracoesClinicasExames || aux.alteracoesClinicasExames || v.exam || '',
+        limitacoes: extBlock('(*) Descrição da(s) Limitação(ções) Física(s) e/ou Mental(is) encontrada(s)', '(*) Parecer Médico') || full.descLimitacao || aux.descLimitacao || v.lim || '',
+        justificativa: extBlock('(*) Justificativa Parecer Médico', '(*) Parecer Final') || full.justificativa || aux.justificativa || v.just || '',
+        pressaoSistolica: String(full.pressaoSistolica || aux.pressaoSistolica || '120').trim(),
+        pressaoDiastolica: String(full.pressaoDiastolica || aux.pressaoDiastolica || '80').trim(),
+        pulso: String(full.pulso || aux.pulso || '80').trim(),
+        altura: String(full.altura || aux.altura || '00').trim(),
+        peso: String(full.peso || aux.peso || '00').trim(),
+        medicoAssistenteNome: String(aux.medicoAssistenteNome || full.medicoAssistenteNome || '').trim(),
+        crmAssistente: String(aux.crmCro || full.crmCro || '').trim(),
+        fichaCompleta: ft
+    };
+}
+
+function _reconstruirTextoFichaEsislaDoEditor(f, item) {
+    const dtBr = _formatarIsoParaBrFila(f.dataDocumento);
+    const origFt = String(item?.fichaTexto || '');
+    const mPfDt = origFt.match(/^Data\s*P\.F\.:\s*(\d{2}\/\d{2}\/\d{4})/im);
+    const dataPfBr = (mPfDt && mPfDt[1]) ? mPfDt[1] : _formatarIsoParaBrFila('');
+    const isContra = String(f.parecer || '').toUpperCase().includes('CONTR');
+    const parecerTxt = isContra ? 'CONTRÁRIO' : 'FAVORÁVEL';
+    const diasTxt = isContra ? '0' : (String(f.dias || '').trim() || '1');
+    const cid1 = String(f.cid || '').trim().toUpperCase();
+    const cid1Desc = String(f.cidDescricao || '').trim();
+    const cid2 = String(f.cid2 || '').trim().toUpperCase();
+    const cid2Desc = String(f.cid2Descricao || '').trim();
+    const cid2Lines = cid2
+        ? `\nCID 10 Secundário: ${cid2}` + (cid2Desc ? `\nDescrição Secundária: ${cid2Desc}` : '')
+        : '';
+
+    return [
+        `(*) Queixa e Duração:\n${(f.queixaDuracao || '').trim()}`,
+        `Antecedentes Mórbidos:\n${(f.antecedentes || 'Nega antecedentes mórbidos relevantes.').trim()}`,
+        `Atestado/Relatório/Exames Complementares:\n${(f.atestadoDocs || 'Em anexo.').trim()}`,
+        `Pressão Arterial:\nSistólica: ${f.pressaoSistolica || '120'}\nDiastólica: ${f.pressaoDiastolica || '80'}\nPulso: ${f.pulso || '80'}`,
+        `Biotipo:\nAltura: ${f.altura || '00'}\nPeso: ${f.peso || '00'}`,
+        `(*) Exame Físico Geral:\n${(f.exameFisicoGeral || '').trim()}`,
+        `Descrição das Alterações Clínicas encontradas e Relato dos Exames Complementares:\n${(f.alteracoesClinicas || '').trim()}`,
+        `(*) Descrição da(s) Limitação(ções) Física(s) e/ou Mental(is) encontrada(s):\n${(f.limitacoes || '').trim()}`,
+        `(*) Parecer Médico:\nParecer: ${parecerTxt}\nNº Dias: ${diasTxt}\nData Início: ${dtBr}\nCID 10: ${cid1}\nDescrição: ${cid1Desc}${cid2Lines}`,
+        `(*) Resposta aos quesitos:\n1) Há doença(s) ou sequela(s) de doença(s) prévia(s)? ${f.q1 || 'Sim'}\n2) A(s) doença(s) ou sequela(s) de doença(s) prévia(s) gera(m) limitação(ões) para periciando(a)? ${f.q2 || 'Sim'}\n3) A(s) limitação(ões) impede(m) o(a) periciando(a) de exercer alguma atividade do rol? ${f.q3 || (isContra ? 'Não' : 'Sim')}`,
+        `(*) Justificativa Parecer Médico:\n${(f.justificativa || '').trim()}`,
+        `(*) Parecer Final:\nParecer: ${parecerTxt}\nNº Dias: ${diasTxt}\nData P.F.: ${dataPfBr}\nCID 10: ${cid1}\nDescrição: ${cid1Desc}${cid2Lines}`
+    ].join('\n\n');
+}
+
+function _lerFormularioInlineFila(item) {
+    const g = (elId) => {
+        const el = document.getElementById(elId);
+        return el ? el.value : '';
+    };
+    const parecerEl = document.getElementById('filaEdParecerVal');
+    const q1El = document.getElementById('filaEdQ1');
+    const q2El = document.getElementById('filaEdQ2');
+    const q3El = document.getElementById('filaEdQ3');
+    const form = {
+        protocolo: g('filaEdProtocolo').trim(),
+        tipoPericia: g('filaEdTipoPericia').trim() || 'LICENÇA',
+        parecer: (parecerEl?.value || 'FAVORÁVEL').trim(),
+        dias: g('filaEdDias').trim(),
+        dataDocumento: g('filaEdDataInicio').trim(),
+        cid: g('filaEdCid').trim().toUpperCase(),
+        cidDescricao: g('filaEdCidDesc').trim(),
+        cid2: g('filaEdCid2').trim().toUpperCase(),
+        cid2Descricao: g('filaEdCid2Desc').trim(),
+        q1: q1El?.dataset?.val || 'Sim',
+        q2: q2El?.dataset?.val || 'Sim',
+        q3: q3El?.dataset?.val || 'Sim',
+        queixaDuracao: g('filaEdQueixa').trim(),
+        antecedentes: g('filaEdAntecedentes').trim(),
+        atestadoDocs: g('filaEdAtestado').trim() || 'Em anexo.',
+        exameFisicoGeral: g('filaEdExameFisico').trim(),
+        alteracoesClinicas: g('filaEdAlteracoes').trim(),
+        limitacoes: g('filaEdLimitacoes').trim(),
+        justificativa: g('filaEdJustificativa').trim(),
+        pressaoSistolica: g('filaEdPaSist').trim() || '120',
+        pressaoDiastolica: g('filaEdPaDiast').trim() || '80',
+        pulso: g('filaEdPulso').trim() || '80',
+        altura: g('filaEdAltura').trim() || '00',
+        peso: g('filaEdPeso').trim() || '00',
+        medicoAssistenteNome: g('filaEdMedAssist').trim(),
+        crmAssistente: g('filaEdCrmAssist').trim()
+    };
+
+    const rawTextoEl = document.getElementById('filaEdTextoCompleto');
+    const rawTextoVal = rawTextoEl ? rawTextoEl.value.trim() : '';
+    if (window.__filaEditorAbaAtiva === 'texto' && window.__filaEditorTextoTocado && rawTextoVal) {
+        form.ficha_esisla = rawTextoVal;
+    } else {
+        form.ficha_esisla = _reconstruirTextoFichaEsislaDoEditor(form, item);
+    }
+    return form;
+}
+
+function _renderEditorInlineFilaHtml(item) {
+    const f = _extrairCamposEditorFila(item);
+    const isFav = !f.parecer.includes('CONTR');
+    const fichaPreview = f.fichaCompleta || _reconstruirTextoFichaEsislaDoEditor(f, item);
+    const aba = window.__filaEditorAbaAtiva || 'campos';
+    const outrasComErro = (window.__filaLancamentoEsisla || []).filter(
+        x => String(x.id) !== String(item.id) && (x.audit?.status_fila === 'BLOQUEADA' || x.audit?.status_fila === 'ATENCAO')
+    ).length;
+
+    const cc = (txt, lim) => {
+        const len = String(txt || '').length;
+        return `<span class="fila-char-count ${len > lim ? 'over' : ''}">${len} / ${lim}</span>`;
+    };
+
+    return `
+      <div class="fila-inline-editor" id="filaInlineEdForm" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();salvarEdicaoItemFilaEsisla('${esc(item.id)}', false);}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #DBEAFE;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="background:linear-gradient(135deg,#1D4ED8,#2563EB);color:#fff;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:900;">✏️ EDIÇÃO RÁPIDA NA FILA</span>
+            <span style="font-size:12px;color:#334155;font-weight:700;">Altere e salve direto no banco · Atalho <kbd style="background:#E2E8F0;padding:1px 5px;border-radius:4px;font-size:10.5px;">Ctrl+Enter</kbd></span>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" onclick="fecharEditorInlineFilaEsisla()" style="font-size:11.5px;padding:4px 10px;">✕ Fechar editor</button>
+        </div>
+
+        <input type="hidden" id="filaEdParecerVal" value="${esc(f.parecer)}">
+
+        <!-- LINHA 1: DADOS OFICIAIS DO LANÇAMENTO -->
+        <div class="fila-ed-grid" style="margin-bottom:10px;">
+          <div class="fila-ed-field" style="grid-column:span 3;">
+            <label for="filaEdProtocolo">Protocolo e-SISLA</label>
+            <input type="text" id="filaEdProtocolo" class="fila-ed-input" value="${esc(f.protocolo)}" placeholder="Ex: 954412252" style="font-family:monospace;font-weight:800;letter-spacing:0.03em;">
+          </div>
+          <div class="fila-ed-field" style="grid-column:span 3;">
+            <label for="filaEdTipoPericia">Tipo de Perícia</label>
+            <select id="filaEdTipoPericia" class="fila-ed-select">
+              <option value="LICENÇA" ${f.tipoPericia === 'LICENÇA' ? 'selected' : ''}>LICENÇA</option>
+              <option value="RECONSIDERAÇÃO" ${f.tipoPericia === 'RECONSIDERAÇÃO' ? 'selected' : ''}>RECONSIDERAÇÃO</option>
+              <option value="RECURSO LTS" ${f.tipoPericia === 'RECURSO LTS' ? 'selected' : ''}>RECURSO LTS</option>
+            </select>
+          </div>
+          <div class="fila-ed-field" style="grid-column:span 3;">
+            <label>Parecer Médico</label>
+            <div class="fila-seg-group">
+              <button type="button" id="filaEdBtnFav" class="fila-seg-btn ${isFav ? 'active-fav' : ''}" onclick="selecionarParecerEditorFila('FAVORÁVEL')">✅ Favorável</button>
+              <button type="button" id="filaEdBtnContra" class="fila-seg-btn ${!isFav ? 'active-contra' : ''}" onclick="selecionarParecerEditorFila('CONTRÁRIO')">🚫 Contrário</button>
+            </div>
+          </div>
+          <div class="fila-ed-field" style="grid-column:span 1;">
+            <label for="filaEdDias">Dias</label>
+            <input type="number" id="filaEdDias" class="fila-ed-input" min="0" max="365" value="${esc(f.dias)}" style="font-weight:800;text-align:center;">
+          </div>
+          <div class="fila-ed-field" style="grid-column:span 2;">
+            <label for="filaEdDataInicio">Data Início</label>
+            <input type="date" id="filaEdDataInicio" class="fila-ed-input" value="${esc(f.dataDocumento)}">
+          </div>
+        </div>
+
+        <!-- LINHA 2: CID-10 PRINCIPAL / SECUNDÁRIO -->
+        <div class="fila-ed-grid" style="margin-bottom:10px;">
+          <div class="fila-ed-field" style="grid-column:span 2;">
+            <label for="filaEdCid">CID-10 Principal</label>
+            <input type="text" id="filaEdCid" class="fila-ed-input" value="${esc(f.cid)}" placeholder="Ex: M54.4" style="font-weight:800;text-transform:uppercase;">
+          </div>
+          <div class="fila-ed-field" style="grid-column:span 4;">
+            <label for="filaEdCidDesc">Descrição CID Principal</label>
+            <input type="text" id="filaEdCidDesc" class="fila-ed-input" value="${esc(f.cidDescricao)}" placeholder="Descrição do diagnóstico principal">
+          </div>
+          <div class="fila-ed-field" style="grid-column:span 2;">
+            <label for="filaEdCid2">CID Secundário</label>
+            <input type="text" id="filaEdCid2" class="fila-ed-input" value="${esc(f.cid2)}" placeholder="Opcional" style="font-weight:700;text-transform:uppercase;">
+          </div>
+          <div class="fila-ed-field" style="grid-column:span 4;">
+            <label for="filaEdCid2Desc">Descrição CID Secundário</label>
+            <input type="text" id="filaEdCid2Desc" class="fila-ed-input" value="${esc(f.cid2Descricao)}" placeholder="Opcional">
+          </div>
+        </div>
+
+        <!-- LINHA 3: QUESITOS DPME EM 1 CLIQUE -->
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;background:#F1F5F9;border-radius:10px;border:1px solid #E2E8F0;margin-bottom:10px;">
+          <span style="font-size:11px;font-weight:900;color:#334155;text-transform:uppercase;">Quesitos DPME (1 clique):</span>
+          <button type="button" id="filaEdQ1" data-val="${esc(f.q1)}" class="fila-quesito-chip ${f.q1 === 'Não' ? 'is-nao' : 'is-sim'}" onclick="alternarQuesitoEditorFila(1)">
+            <span>1) Doença prévia:</span> <strong>${esc(f.q1)}</strong>
+          </button>
+          <button type="button" id="filaEdQ2" data-val="${esc(f.q2)}" class="fila-quesito-chip ${f.q2 === 'Não' ? 'is-nao' : 'is-sim'}" onclick="alternarQuesitoEditorFila(2)">
+            <span>2) Gera limitação:</span> <strong>${esc(f.q2)}</strong>
+          </button>
+          <button type="button" id="filaEdQ3" data-val="${esc(f.q3)}" class="fila-quesito-chip ${f.q3 === 'Não' ? 'is-nao' : 'is-sim'}" onclick="alternarQuesitoEditorFila(3)">
+            <span>3) Impede rol:</span> <strong>${esc(f.q3)}</strong>
+          </button>
+        </div>
+
+        <!-- SINAIS VITAIS E MÉDICO ASSISTENTE (RECOLHÍVEL PARA AGILIDADE) -->
+        <details style="margin-bottom:6px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:7px 12px;">
+          <summary style="font-size:11.5px;font-weight:800;color:#475569;cursor:pointer;user-select:none;">🩺 Sinais Vitais, Biotipo e Médico Assistente (clique para expandir se precisar)</summary>
+          <div class="fila-ed-grid" style="margin-top:10px;">
+            <div class="fila-ed-field" style="grid-column:span 2;">
+              <label for="filaEdPaSist">PA Sistólica</label>
+              <input type="text" id="filaEdPaSist" class="fila-ed-input" value="${esc(f.pressaoSistolica)}">
+            </div>
+            <div class="fila-ed-field" style="grid-column:span 2;">
+              <label for="filaEdPaDiast">PA Diastólica</label>
+              <input type="text" id="filaEdPaDiast" class="fila-ed-input" value="${esc(f.pressaoDiastolica)}">
+            </div>
+            <div class="fila-ed-field" style="grid-column:span 2;">
+              <label for="filaEdPulso">Pulso (bpm)</label>
+              <input type="text" id="filaEdPulso" class="fila-ed-input" value="${esc(f.pulso)}">
+            </div>
+            <div class="fila-ed-field" style="grid-column:span 1;">
+              <label for="filaEdAltura">Alt.</label>
+              <input type="text" id="filaEdAltura" class="fila-ed-input" value="${esc(f.altura)}">
+            </div>
+            <div class="fila-ed-field" style="grid-column:span 1;">
+              <label for="filaEdPeso">Peso</label>
+              <input type="text" id="filaEdPeso" class="fila-ed-input" value="${esc(f.peso)}">
+            </div>
+            <div class="fila-ed-field" style="grid-column:span 2;">
+              <label for="filaEdCrmAssist">CRM Assist.</label>
+              <input type="text" id="filaEdCrmAssist" class="fila-ed-input" value="${esc(f.crmAssistente)}" placeholder="Opcional">
+            </div>
+            <div class="fila-ed-field" style="grid-column:span 2;">
+              <label for="filaEdMedAssist">Méd. Assistente</label>
+              <input type="text" id="filaEdMedAssist" class="fila-ed-input" value="${esc(f.medicoAssistenteNome)}" placeholder="Opcional">
+            </div>
+          </div>
+        </details>
+
+        <!-- ABAS DE CONTEÚDO CLÍNICO -->
+        <div class="fila-ed-tabs">
+          <button type="button" id="filaEdTabCampos" class="fila-ed-tab ${aba === 'campos' ? 'active' : ''}" onclick="alternarAbaEditorFila('campos')">📝 Campos da Ficha</button>
+          <button type="button" id="filaEdTabTexto" class="fila-ed-tab ${aba === 'texto' ? 'active' : ''}" onclick="alternarAbaEditorFila('texto')">📄 Ficha Completa (Texto Direto)</button>
+        </div>
+
+        <!-- ABA 1: CAMPOS ESTRUTURADOS -->
+        <div id="filaEdPaneCampos" style="display:${aba === 'campos' ? 'block' : 'none'};">
+          <div class="fila-ed-grid">
+            <div class="fila-ed-field" style="grid-column:span 12;">
+              <label for="filaEdQueixa"><span>(*) Queixa e Duração</span> ${cc(f.queixaDuracao, 2000)}</label>
+              <textarea id="filaEdQueixa" class="fila-ed-textarea" rows="3" oninput="atualizarContadorEditorFila(this, 2000)">${esc(f.queixaDuracao)}</textarea>
+            </div>
+            <div class="fila-ed-field" style="grid-column:span 6;">
+              <label for="filaEdAntecedentes"><span>Antecedentes Mórbidos</span> ${cc(f.antecedentes, 2000)}</label>
+              <textarea id="filaEdAntecedentes" class="fila-ed-textarea" rows="2" oninput="atualizarContadorEditorFila(this, 2000)">${esc(f.antecedentes)}</textarea>
+            </div>
+            <div class="fila-ed-field" style="grid-column:span 6;">
+              <label for="filaEdAtestado"><span>Atestado / Relatório / Exames</span></label>
+              <textarea id="filaEdAtestado" class="fila-ed-textarea" rows="2">${esc(f.atestadoDocs)}</textarea>
+            </div>
+            <div class="fila-ed-field" style="grid-column:span 6;">
+              <label for="filaEdExameFisico"><span>(*) Exame Físico Geral</span> ${cc(f.exameFisicoGeral, 2500)}</label>
+              <textarea id="filaEdExameFisico" class="fila-ed-textarea" rows="3" oninput="atualizarContadorEditorFila(this, 2500)">${esc(f.exameFisicoGeral)}</textarea>
+            </div>
+            <div class="fila-ed-field" style="grid-column:span 6;">
+              <label for="filaEdAlteracoes"><span>Alterações Clínicas / Exames Comp.</span> ${cc(f.alteracoesClinicas, 2000)}</label>
+              <textarea id="filaEdAlteracoes" class="fila-ed-textarea" rows="3" oninput="atualizarContadorEditorFila(this, 2000)">${esc(f.alteracoesClinicas)}</textarea>
+            </div>
+            <div class="fila-ed-field" style="grid-column:span 6;">
+              <label for="filaEdLimitacoes"><span>(*) Limitações Encontradas</span> ${cc(f.limitacoes, 2500)}</label>
+              <textarea id="filaEdLimitacoes" class="fila-ed-textarea" rows="3" oninput="atualizarContadorEditorFila(this, 2500)">${esc(f.limitacoes)}</textarea>
+            </div>
+            <div class="fila-ed-field" style="grid-column:span 6;">
+              <label for="filaEdJustificativa"><span>(*) Justificativa Parecer Médico</span> ${cc(f.justificativa, 2000)}</label>
+              <textarea id="filaEdJustificativa" class="fila-ed-textarea" rows="3" oninput="atualizarContadorEditorFila(this, 2000)">${esc(f.justificativa)}</textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- ABA 2: TEXTO COMPLETO DIRETO -->
+        <div id="filaEdPaneTexto" style="display:${aba === 'texto' ? 'block' : 'none'};">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:11.5px;color:#475569;">Edição livre da ficha consolidada que será salva no banco e lançada no e-SISLA:</span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="sincronizarTextoCompletoEditorFila('${esc(item.id)}')" style="font-size:11px;padding:4px 9px;">🔄 Regerar texto a partir dos campos</button>
+          </div>
+          <textarea id="filaEdTextoCompleto" class="fila-ed-textarea" rows="13" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;" oninput="window.__filaEditorTextoTocado=true">${esc(fichaPreview)}</textarea>
+        </div>
+
+        <!-- RODAPÉ DE SALVAMENTO INSTANTÂNEO -->
+        <div class="fila-ed-footer">
+          <div style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:#0F766E;font-weight:700;background:#F0FDFA;border:1px solid #99F6E4;padding:6px 10px;border-radius:9px;">
+            <span>🛡️ Salva direto no Banco de Dados e dispensa auditoria automática (validada pelo ADM).</span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="fecharEditorInlineFilaEsisla()" style="padding:8px 14px;font-weight:700;">Cancelar</button>
+            ${outrasComErro > 0 ? `<button type="button" id="btnFilaSalvarProxima" class="btn btn-outline btn-sm" onclick="salvarEdicaoItemFilaEsisla('${esc(item.id)}', true)" style="padding:8px 14px;border-color:#2563EB;color:#1D4ED8;background:#EFF6FF;font-weight:800;">💾 Salvar & Próxima com Erro (${outrasComErro}) →</button>` : ''}
+            <button type="button" id="btnFilaSalvarAgora" class="btn btn-primary btn-sm" onclick="salvarEdicaoItemFilaEsisla('${esc(item.id)}', false)" style="padding:8px 18px;background:linear-gradient(135deg,#059669 0%,#0D9488 100%);border:none;color:#fff;font-weight:900;box-shadow:0 3px 12px rgba(5,150,105,0.28);">
+              💾 Salvar no Banco & Liberar
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+}
+
+function abrirEditorInlineFilaEsisla(id) {
+    const sid = String(id || '');
+    if (String(window.__filaEditandoId || '') === sid) {
+        window.__filaEditandoId = null;
+        renderModalFilaLancamentoEsisla();
+        return;
+    }
+    window.__filaEditandoId = sid;
+    window.__filaEditorAbaAtiva = 'campos';
+    window.__filaEditorTextoTocado = false;
+    renderModalFilaLancamentoEsisla();
+    setTimeout(() => {
+        const cardEl = document.getElementById('filaCard_' + sid.replace(/[^a-zA-Z0-9_-]/g, '_'));
+        if (cardEl) cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 40);
+}
+window.abrirEditorInlineFilaEsisla = abrirEditorInlineFilaEsisla;
+
+function fecharEditorInlineFilaEsisla() {
+    window.__filaEditandoId = null;
+    window.__filaEditorTextoTocado = false;
+    renderModalFilaLancamentoEsisla();
+}
+window.fecharEditorInlineFilaEsisla = fecharEditorInlineFilaEsisla;
+
+function selecionarParecerEditorFila(valor) {
+    const isContra = String(valor || '').toUpperCase().includes('CONTR');
+    const hid = document.getElementById('filaEdParecerVal');
+    if (hid) hid.value = isContra ? 'CONTRÁRIO' : 'FAVORÁVEL';
+    const bFav = document.getElementById('filaEdBtnFav');
+    const bCon = document.getElementById('filaEdBtnContra');
+    if (bFav) bFav.className = 'fila-seg-btn' + (isContra ? '' : ' active-fav');
+    if (bCon) bCon.className = 'fila-seg-btn' + (isContra ? ' active-contra' : '');
+
+    const diasEl = document.getElementById('filaEdDias');
+    if (diasEl) {
+        if (isContra) {
+            diasEl.value = '0';
+        } else if (!diasEl.value || diasEl.value === '0') {
+            diasEl.value = '15';
+            diasEl.focus();
+            diasEl.select();
+        }
+    }
+    const setQ = (num, val) => {
+        const btn = document.getElementById('filaEdQ' + num);
+        if (!btn) return;
+        btn.dataset.val = val;
+        btn.className = 'fila-quesito-chip ' + (val === 'Não' ? 'is-nao' : 'is-sim');
+        const stEl = btn.querySelector('strong');
+        if (stEl) stEl.textContent = val;
+    };
+    if (isContra) {
+        setQ(3, 'Não');
+    } else {
+        setQ(1, 'Sim');
+        setQ(2, 'Sim');
+        setQ(3, 'Sim');
+    }
+}
+window.selecionarParecerEditorFila = selecionarParecerEditorFila;
+
+function alternarQuesitoEditorFila(num) {
+    const btn = document.getElementById('filaEdQ' + num);
+    if (!btn) return;
+    const next = btn.dataset.val === 'Não' ? 'Sim' : 'Não';
+    btn.dataset.val = next;
+    btn.className = 'fila-quesito-chip ' + (next === 'Não' ? 'is-nao' : 'is-sim');
+    const stEl = btn.querySelector('strong');
+    if (stEl) stEl.textContent = next;
+}
+window.alternarQuesitoEditorFila = alternarQuesitoEditorFila;
+
+function alternarAbaEditorFila(aba) {
+    const prevAba = window.__filaEditorAbaAtiva;
+    window.__filaEditorAbaAtiva = aba;
+    const pC = document.getElementById('filaEdPaneCampos');
+    const pT = document.getElementById('filaEdPaneTexto');
+    const tC = document.getElementById('filaEdTabCampos');
+    const tT = document.getElementById('filaEdTabTexto');
+    if (pC) pC.style.display = aba === 'campos' ? 'block' : 'none';
+    if (pT) pT.style.display = aba === 'texto' ? 'block' : 'none';
+    if (tC) tC.className = 'fila-ed-tab' + (aba === 'campos' ? ' active' : '');
+    if (tT) tT.className = 'fila-ed-tab' + (aba === 'texto' ? ' active' : '');
+
+    if (aba === 'texto' && prevAba === 'campos' && !window.__filaEditorTextoTocado) {
+        const it = (window.__filaLancamentoEsisla || []).find(x => String(x.id) === String(window.__filaEditandoId));
+        if (it) sincronizarTextoCompletoEditorFila(it.id);
+    }
+}
+window.alternarAbaEditorFila = alternarAbaEditorFila;
+
+function sincronizarTextoCompletoEditorFila(id) {
+    const it = (window.__filaLancamentoEsisla || []).find(x => String(x.id) === String(id));
+    if (!it) return;
+    const prevTocado = window.__filaEditorTextoTocado;
+    window.__filaEditorTextoTocado = false;
+    const form = _lerFormularioInlineFila(it);
+    const txtEl = document.getElementById('filaEdTextoCompleto');
+    if (txtEl) txtEl.value = form.ficha_esisla;
+    window.__filaEditorTextoTocado = false;
+    if (prevTocado && typeof toast === 'function') toast('🔄 Texto completo sincronizado com os campos!', 'info');
+}
+window.sincronizarTextoCompletoEditorFila = sincronizarTextoCompletoEditorFila;
+
+function atualizarContadorEditorFila(el, maxLen) {
+    if (!el || !el.previousElementSibling) return;
+    const span = el.previousElementSibling.querySelector('.fila-char-count');
+    if (!span) return;
+    const len = el.value.length;
+    span.textContent = `${len} / ${maxLen}`;
+    span.className = 'fila-char-count' + (len > maxLen ? ' over' : '');
+}
+window.atualizarContadorEditorFila = atualizarContadorEditorFila;
+
+function _sincronizarRegistroNaGestao(itemId, updatedPayload, meta) {
+    if (typeof serverItems === 'undefined' || !Array.isArray(serverItems)) return;
+    const idx = serverItems.findIndex(r => String(r.id) === String(meta.id) || String(r.atendimento) === String(itemId) || String(r.id) === String(itemId));
+    if (idx < 0) return;
+    const cur = serverItems[idx];
+    const p = updatedPayload || {};
+    const pAux = p.aux || {};
+    serverItems[idx] = {
+        ...cur,
+        atendimento: meta.atendimento || cur.atendimento,
+        protocolo: p.protocolo || pAux.protocolo || cur.protocolo,
+        cid: meta.cid || p.cid || pAux.cid || cur.cid,
+        parecer: p.parecer || pAux.parecer || cur.parecer,
+        ficha_esisla: p.ficha_esisla || pAux.fichaEsisla || cur.ficha_esisla,
+        ficha_esisla_gerada_em: p.ficha_esisla_gerada_em || cur.ficha_esisla_gerada_em,
+        fila_adm_auditado: true,
+        fila_adm_auditado_por: meta.fila_adm_auditado_por || p.fila_adm_auditado_por || 'ADM',
+        fila_adm_auditado_em: meta.fila_adm_auditado_em || p.fila_adm_auditado_em || '',
+        atualizado_em: meta.atualizado_em || cur.atualizado_em,
+        versao: meta.versao || cur.versao,
+        payload: p,
+        aux: {
+            ...(cur.aux || {}),
+            ...pAux,
+            fichaEsisla: p.ficha_esisla || pAux.fichaEsisla || cur.aux?.fichaEsisla || '',
+            filaAdmAuditado: true,
+            filaAdmAuditadoPor: meta.fila_adm_auditado_por || p.fila_adm_auditado_por || 'ADM',
+            filaAdmAuditadoEm: meta.fila_adm_auditado_em || p.fila_adm_auditado_em || ''
+        }
+    };
+}
+
+async function salvarEdicaoItemFilaEsisla(id, abrirProximaComErro = false) {
+    const item = (window.__filaLancamentoEsisla || []).find(x => String(x.id) === String(id));
+    if (!item) return;
+
+    const form = _lerFormularioInlineFila(item);
+    if (!form.protocolo) {
+        if (typeof toast === 'function') toast('⚠️ Informe o número do Protocolo e-SISLA antes de salvar.', 'error');
+        const pEl = document.getElementById('filaEdProtocolo');
+        if (pEl) pEl.focus();
+        return;
+    }
+
+    const btnSave = document.getElementById('btnFilaSalvarAgora');
+    const btnNext = document.getElementById('btnFilaSalvarProxima');
+    if (btnSave) { btnSave.disabled = true; btnSave.textContent = '⏳ Salvando no banco...'; }
+    if (btnNext) { btnNext.disabled = true; }
+
+    const bodyEnvio = {
+        protocolo: form.protocolo,
+        tipoPericia: form.tipoPericia,
+        parecer: form.parecer,
+        dias: form.parecer.includes('CONTR') ? '0' : form.dias,
+        dataDocumento: form.dataDocumento,
+        cid: form.cid,
+        cidDescricao: form.cidDescricao,
+        cid2: form.cid2,
+        cid2Descricao: form.cid2Descricao,
+        quesitos: [
+            { resposta: form.q1 },
+            { resposta: form.q2 },
+            { resposta: form.q3 }
+        ],
+        queixaDuracao: form.queixaDuracao,
+        antecedentes: form.antecedentes,
+        atestadoDocs: form.atestadoDocs,
+        exameFisicoGeral: form.exameFisicoGeral,
+        alteracoesClinicas: form.alteracoesClinicas,
+        limitacoes: form.limitacoes,
+        justificativa: form.justificativa,
+        pressaoSistolica: form.pressaoSistolica,
+        pressaoDiastolica: form.pressaoDiastolica,
+        pulso: form.pulso,
+        altura: form.altura,
+        peso: form.peso,
+        medicoAssistenteNome: form.medicoAssistenteNome,
+        crmAssistente: form.crmAssistente,
+        ficha_esisla: form.ficha_esisla
+    };
+
+    try {
+        let updatedPayload = null;
+        let updatedMeta = {};
+        let newAudit = null;
+
+        if (item.full?.__source === 'local') {
+            const nowIso = new Date().toISOString();
+            const admNome = (typeof currentUserProfile !== 'undefined' && currentUserProfile?.nome) ? currentUserProfile.nome : 'ADM';
+            updatedPayload = {
+                ...(item.full || {}),
+                protocolo: bodyEnvio.protocolo,
+                parecer: bodyEnvio.parecer,
+                diasSolicitados: bodyEnvio.dias,
+                dataDocumento: bodyEnvio.dataDocumento,
+                cid: bodyEnvio.cid,
+                cidsSecundarios: bodyEnvio.cid2 ? [{ cid: bodyEnvio.cid2, descricao: bodyEnvio.cid2Descricao }] : [],
+                quesitos: [
+                    { pergunta: '1) Há doença(s) ou sequela(s) de doença(s) prévia(s)?', resposta: form.q1 },
+                    { pergunta: '2) A(s) doença(s) ou sequela(s) de doença(s) prévia(s) gera(m) limitação(ões) para periciando(a)?', resposta: form.q2 },
+                    { pergunta: '3) A(s) limitação(ões) impede(m) o(a) periciando(a) de exercer alguma atividade do rol?', resposta: form.q3 }
+                ],
+                queixaDuracao: bodyEnvio.queixaDuracao,
+                historicoPregresso: bodyEnvio.antecedentes,
+                exameFisicoDescricao: bodyEnvio.exameFisicoGeral,
+                alteracoesClinicasExames: bodyEnvio.alteracoesClinicas,
+                descLimitacao: bodyEnvio.limitacoes,
+                justificativa: bodyEnvio.justificativa,
+                pressaoSistolica: bodyEnvio.pressaoSistolica,
+                pressaoDiastolica: bodyEnvio.pressaoDiastolica,
+                pulso: bodyEnvio.pulso,
+                altura: bodyEnvio.altura,
+                peso: bodyEnvio.peso,
+                ficha_esisla: bodyEnvio.ficha_esisla,
+                fila_adm_auditado: true,
+                fila_adm_auditado_por: admNome,
+                fila_adm_auditado_em: nowIso,
+                aux: {
+                    ...((item.full && item.full.aux) || {}),
+                    protocolo: bodyEnvio.protocolo,
+                    finalidade: bodyEnvio.tipoPericia,
+                    tipoPericia: bodyEnvio.tipoPericia,
+                    parecer: bodyEnvio.parecer,
+                    diasSolicitados: bodyEnvio.dias,
+                    dataDocumento: bodyEnvio.dataDocumento,
+                    cid: bodyEnvio.cid,
+                    cidDescricao: bodyEnvio.cidDescricao,
+                    obsDocumentos: bodyEnvio.atestadoDocs,
+                    queixaDuracao: bodyEnvio.queixaDuracao,
+                    historicoPregresso: bodyEnvio.antecedentes,
+                    exameFisicoDescricao: bodyEnvio.exameFisicoGeral,
+                    alteracoesClinicasExames: bodyEnvio.alteracoesClinicas,
+                    descLimitacao: bodyEnvio.limitacoes,
+                    justificativa: bodyEnvio.justificativa,
+                    medicoAssistenteNome: bodyEnvio.medicoAssistenteNome,
+                    crmCro: bodyEnvio.crmAssistente,
+                    fichaEsisla: bodyEnvio.ficha_esisla,
+                    filaAdmAuditado: true,
+                    filaAdmAuditadoPor: admNome,
+                    filaAdmAuditadoEm: nowIso
+                }
+            };
+            try {
+                const raw = localStorage.getItem(REGISTRY_KEY);
+                const reg = raw ? JSON.parse(raw) : {};
+                if (reg && typeof reg === 'object') {
+                    reg[item.full.atendimento || item.id] = updatedPayload;
+                    localStorage.setItem(REGISTRY_KEY, JSON.stringify(reg));
+                }
+            } catch (_) {}
+            updatedMeta = { id: item.id, atendimento: item.full.atendimento || item.id, cid: bodyEnvio.cid, atualizado_em: nowIso, fila_adm_auditado_por: admNome, fila_adm_auditado_em: nowIso };
+            newAudit = {
+                id: String(item.id),
+                protocolo: bodyEnvio.protocolo,
+                status_fila: 'APTA',
+                score: null,
+                auditoria_nula: true,
+                auditado_adm: true,
+                auditado_adm_por: admNome,
+                auditado_adm_em: nowIso,
+                erros_estruturais: [],
+                criticos: [],
+                alertas: [],
+                resumo_motivo: `Editada e liberada pelo ADM (${admNome}) — auditoria automática dispensada.`
+            };
+        } else {
+            const targetId = item.serverId || item.full?.id || item.id;
+            const resp = await AmbientalAuth.authFetch('/api/atendimentos/' + encodeURIComponent(targetId) + '/editar-fila-esisla', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(bodyEnvio)
+            });
+            const data = await resp.json().catch(() => null);
+            if (!resp.ok || !data?.success) {
+                throw new Error(data?.message || data?.error || `Erro HTTP ${resp.status} ao salvar no banco.`);
+            }
+            updatedPayload = data.data?.payload || {};
+            updatedMeta = data.data || {};
+            newAudit = data.data?.audit || {
+                id: String(item.id),
+                protocolo: bodyEnvio.protocolo,
+                status_fila: 'APTA',
+                score: null,
+                auditoria_nula: true,
+                auditado_adm: true,
+                auditado_adm_por: updatedMeta.fila_adm_auditado_por || 'ADM',
+                auditado_adm_em: updatedMeta.fila_adm_auditado_em || '',
+                erros_estruturais: [],
+                criticos: [],
+                alertas: [],
+                resumo_motivo: 'Editada e liberada pelo ADM na fila (auditoria automática dispensada).'
+            };
+        }
+
+        // Atualiza imediatamente o item na fila (auditoria nula/liberada + checkbox marcado!)
+        const oldItemId = item.id;
+        if (updatedMeta.atendimento) {
+            item.id = String(updatedMeta.atendimento);
+        }
+        item.full = {
+            ...(item.full || {}),
+            ...updatedPayload,
+            id: updatedMeta.id || item.full?.id || item.serverId,
+            atendimento: updatedMeta.atendimento || item.full?.atendimento || item.id,
+            versao: updatedMeta.versao || item.full?.versao,
+            atualizado_em: updatedMeta.atualizado_em || item.full?.atualizado_em,
+            payload: updatedPayload,
+            __source: item.full?.__source || 'server'
+        };
+        item.fichaTexto = bodyEnvio.ficha_esisla;
+        item.protocolo = bodyEnvio.protocolo;
+        item.cid = bodyEnvio.cid;
+        item.dias = bodyEnvio.dias;
+        item.parecer = bodyEnvio.parecer;
+        item.data_documento = bodyEnvio.dataDocumento;
+        item.fila_adm_auditado = true;
+        item.audit = newAudit;
+        item.selected = true;
+        item.execStatus = 'aguardando';
+        item.execDetail = '';
+
+        // Sincroniza também a lista principal da Gestão (sem precisar dar F5)
+        _sincronizarRegistroNaGestao(oldItemId, updatedPayload, updatedMeta);
+
+        // Fecha editor ou avança direto para próxima ficha com erro/atenção
+        if (abrirProximaComErro) {
+            const prox = (window.__filaLancamentoEsisla || []).find(
+                x => String(x.id) !== String(item.id) && (x.audit?.status_fila === 'BLOQUEADA' || x.audit?.status_fila === 'ATENCAO')
+            );
+            window.__filaEditandoId = prox ? String(prox.id) : null;
+            window.__filaEditorAbaAtiva = 'campos';
+            window.__filaEditorTextoTocado = false;
+        } else {
+            window.__filaEditandoId = null;
+            window.__filaEditorTextoTocado = false;
+        }
+
+        atualizarChipTopoFilaEsisla();
+        renderModalFilaLancamentoEsisla();
+        if (typeof render === 'function') render();
+
+        if (typeof toast === 'function') {
+            toast(`✅ Ficha de ${item.servidor} salva no banco e liberada na fila (auditoria dispensada pelo ADM)!`, 'success');
+        }
+        if (window.__filaEditandoId) {
+            setTimeout(() => {
+                const cardEl = document.getElementById('filaCard_' + String(window.__filaEditandoId).replace(/[^a-zA-Z0-9_-]/g, '_'));
+                if (cardEl) cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }, 60);
+        }
+    } catch (err) {
+        console.error('Erro ao salvar edição inline na fila:', err);
+        if (typeof toast === 'function') toast(`❌ Falha ao salvar no banco: ${err.message || err}`, 'error');
+        if (btnSave) { btnSave.disabled = false; btnSave.textContent = '💾 Salvar no Banco & Liberar'; }
+        if (btnNext) { btnNext.disabled = false; }
+    }
+}
+window.salvarEdicaoItemFilaEsisla = salvarEdicaoItemFilaEsisla;
+
+function renderModalFilaLancamentoEsisla() {
+    const list = window.__filaLancamentoEsisla || [];
+    const aptas = list.filter(x => x.audit?.status_fila === 'APTA' || x.audit?.auditoria_nula || x.audit?.auditado_adm);
+    const atencao = list.filter(x => x.audit?.status_fila === 'ATENCAO' && !x.audit?.auditado_adm);
+    const bloq = list.filter(x => x.audit?.status_fila === 'BLOQUEADA' && !x.audit?.auditado_adm);
+    const prontasSelecionadas = list.filter(x => x.selected && (x.audit?.status_fila !== 'BLOQUEADA' || x.audit?.auditado_adm));
+
+    if (document.getElementById('filaKpiTotal')) document.getElementById('filaKpiTotal').textContent = String(list.length);
+    if (document.getElementById('filaKpiAptas')) document.getElementById('filaKpiAptas').textContent = String(aptas.length);
+    if (document.getElementById('filaKpiAtencao')) document.getElementById('filaKpiAtencao').textContent = String(atencao.length);
+    if (document.getElementById('filaKpiBloqueadas')) document.getElementById('filaKpiBloqueadas').textContent = String(bloq.length);
+
+    const btnStart = document.getElementById('btnIniciarLoteEsisla');
+    if (btnStart) {
+        btnStart.disabled = prontasSelecionadas.length === 0;
+        btnStart.textContent = `🚀 Iniciar Lançamento em Lote (${prontasSelecionadas.length} pronta${prontasSelecionadas.length === 1 ? '' : 's'})`;
+        btnStart.style.opacity = prontasSelecionadas.length === 0 ? '0.55' : '1';
+    }
+
+    const bodyEl = document.getElementById('filaEsislaListaBody');
+    if (!bodyEl) return;
+    if (!list.length) {
+        bodyEl.innerHTML = `<div style="text-align:center;padding:34px;color:#64748B;">Nenhuma ficha na fila ainda. Clique em <strong>+ Fila</strong> nos atendimentos finalizados ou em <strong>⚡ + Todos Finalizados</strong> acima.</div>`;
+        return;
+    }
+
+    // Ordenar colocando BLOQUEADAS e ATENÇÃO em destaque no topo para revisão imediata
+    const peso = { BLOQUEADA: 0, ATENCAO: 1, APTA: 2 };
+    const ordenados = [...list].sort((a, b) => {
+        const pa = (a.audit?.auditado_adm || a.audit?.auditoria_nula) ? 2 : (peso[a.audit?.status_fila] ?? 9);
+        const pb = (b.audit?.auditado_adm || b.audit?.auditoria_nula) ? 2 : (peso[b.audit?.status_fila] ?? 9);
+        return pa - pb;
+    });
+
+    bodyEl.innerHTML = ordenados.map(item => {
+        const isAdmLiberada = Boolean(item.audit?.auditado_adm || item.audit?.auditoria_nula);
+        const st = isAdmLiberada ? 'APTA' : (item.audit?.status_fila || 'BLOQUEADA');
+        const score = item.audit?.score ?? 0;
+        const isBloq = !isAdmLiberada && st === 'BLOQUEADA';
+        const isWarn = !isAdmLiberada && st === 'ATENCAO';
+        const isEditing = String(window.__filaEditandoId || '') === String(item.id);
+        const borderCol = isBloq ? '#EF4444' : (isWarn ? '#F59E0B' : (isAdmLiberada ? '#0D9488' : '#10B981'));
+        const bgCol = isBloq ? '#FEF2F2' : (isWarn ? '#FFFBEB' : (isAdmLiberada ? 'linear-gradient(135deg,#FFFFFF 0%,#F0FDFA 100%)' : '#FFFFFF'));
+
+        const badgeHtml = isAdmLiberada
+            ? `<span style="background:linear-gradient(135deg,#0284C7 0%,#0D9488 100%);color:#fff;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:900;box-shadow:0 2px 6px rgba(13,148,136,0.25);">🛡️ REVISADA ADM · Auditoria dispensada</span>`
+            : (isBloq
+                ? `<span style="background:#DC2626;color:#fff;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:900;">🔴 BLOQUEADA · Score ${score}/100</span>`
+                : (isWarn
+                    ? `<span style="background:#D97706;color:#fff;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:900;">🟡 ATENÇÃO · Score ${score}/100</span>`
+                    : `<span style="background:#059669;color:#fff;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:900;">🟢 APTA DPME · Score ${score}/100</span>`));
+
+        const execBadge = item.execStatus === 'running'
+            ? `<span style="background:#2563EB;color:#fff;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:800;">⚡ Lançando...</span>`
+            : (item.execStatus === 'concluido'
+                ? `<span style="background:#059669;color:#fff;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:800;">✅ Concluído no e-SISLA</span>`
+                : (item.execStatus === 'erro'
+                    ? `<span style="background:#DC2626;color:#fff;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:800;">⚠️ Erro no e-SISLA</span>`
+                    : (item.execStatus === 'pulado'
+                        ? `<span style="background:#64748B;color:#fff;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:800;">⏭️ Pulado</span>`
+                        : '')));
+
+        const todosProblemas = isAdmLiberada ? [] : [
+            ...(item.audit?.erros_estruturais || []).map(e => `❌ ${e}`),
+            ...(item.audit?.criticos || []).map(c => `🚨 Crítico DPME: ${c}`),
+            ...(item.audit?.alertas || []).map(a => `⚠️ Aviso: ${a}`)
+        ];
+        const problemasHtml = todosProblemas.length
+            ? `<div style="margin-top:8px;padding:8px 11px;border-radius:9px;background:${isBloq ? '#FEE2E2' : '#FEF3C7'};border:1px solid ${isBloq ? '#FCA5A5' : '#FCD34D'};font-size:11.5px;color:${isBloq ? '#991B1B' : '#92400E'};line-height:1.45;">
+                 <strong>${isBloq ? 'Motivos do bloqueio (clique em "✏️ Corrigir na Fila" para ajustar e liberar na hora):' : 'Pontos de atenção encontrados:'}</strong>
+                 <ul style="margin:4px 0 0 16px;padding:0;">${todosProblemas.map(p => `<li>${esc(p)}</li>`).join('')}</ul>
+               </div>`
+            : '';
+
+        const encId = encodeURIComponent(item.id);
+        const safeCardId = 'filaCard_' + String(item.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const editBtnStyle = isEditing
+            ? 'border-color:#2563EB;color:#fff;background:#2563EB;font-weight:800;'
+            : (isBloq
+                ? 'border-color:#DC2626;color:#fff;background:linear-gradient(135deg,#DC2626,#EF4444);font-weight:800;box-shadow:0 2px 8px rgba(220,38,38,0.25);'
+                : (isWarn
+                    ? 'border-color:#D97706;color:#92400E;background:#FFFBEB;font-weight:800;'
+                    : 'border-color:#CBD5E1;color:#1E3A8A;background:#fff;font-weight:800;'));
+        const editBtnLabel = isEditing
+            ? '✕ Fechar'
+            : ((isBloq || isWarn) ? '✏️ Corrigir na Fila' : '✏️ Editar');
+
+        const dtDisplay = item.data_documento ? _formatarIsoParaBrFila(item.data_documento) : '—';
+
+        return `
+          <div id="${safeCardId}" class="fila-card ${isEditing ? 'editing' : ''}" style="background:${bgCol};border:1.5px solid ${borderCol};border-left:5px solid ${borderCol};">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1;">
+                <input type="checkbox" ${item.selected ? 'checked' : ''} ${isBloq ? 'disabled' : ''} onchange="toggleSelecaoItemFilaEsisla('${esc(item.id)}', this.checked)" style="width:18px;height:18px;margin-top:2px;cursor:${isBloq ? 'not-allowed' : 'pointer'};">
+                <div style="min-width:0;">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong style="font-size:13.5px;color:#0F172A;">${esc(item.servidor)}</strong>
+                    ${badgeHtml}
+                    ${execBadge}
+                  </div>
+                  <div style="font-size:11.5px;color:#475569;margin-top:4px;display:flex;gap:10px;flex-wrap:wrap;">
+                    <span>Prot: <strong>${esc(item.protocolo)}</strong></span>
+                    <span>Médico: <strong>${esc(item.medico || '—')}</strong></span>
+                    <span>CID: <strong>${esc(item.cid || '—')}</strong></span>
+                    <span>Dias: <strong>${esc(item.dias || '—')}</strong></span>
+                    <span>Início: <strong>${esc(dtDisplay)}</strong></span>
+                    <span>Parecer: <strong>${esc(item.parecer || '—')}</strong></span>
+                  </div>
+                  ${isAdmLiberada && item.audit?.auditado_adm_por ? `<div style="font-size:11px;color:#0F766E;margin-top:3px;font-weight:700;">✓ Salva no banco e validada por ${esc(item.audit.auditado_adm_por)}</div>` : ''}
+                  ${item.execDetail ? `<div style="font-size:11.5px;color:#1D4ED8;margin-top:4px;font-weight:700;">${esc(item.execDetail)}</div>` : ''}
+                </div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="abrirEditorInlineFilaEsisla('${esc(item.id)}')" style="${editBtnStyle}">${editBtnLabel}</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="fecharModalFilaLancamentoEsisla(); generateEsisla('${encId}')" title="Abrir Gerador/Refinador IA completo">✨</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="fecharModalFilaLancamentoEsisla(); view('${encId}')" title="Ver prontuário">👁️</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="removerDaFilaLancamentoEsisla('${esc(item.id)}')" style="color:#DC2626;border-color:#FECACA;" title="Remover da fila">🗑️</button>
+              </div>
+            </div>
+            ${problemasHtml}
+            ${isEditing ? _renderEditorInlineFilaHtml(item) : ''}
+          </div>
+        `;
+    }).join('');
+}
+
+function iniciarLancamentoEmLoteEsisla() {
+    if (window.__filaEditandoId) {
+        const prosseguir = confirm('Você está com uma ficha aberta em edição na fila.\n\nDeseja iniciar o lote mesmo assim (sem salvar a edição aberta)?\nClique em "Cancelar" para salvar sua edição antes.');
+        if (!prosseguir) return;
+        window.__filaEditandoId = null;
+    }
+    const extAtiva = document.documentElement.getAttribute('data-ambiental-extension') === 'active';
+    if (!extAtiva) {
+        alert('A extensão "Ambiental ⚡ e-SISLA AutoFill" não foi detectada neste navegador.\n\nRecarregue a extensão em chrome://extensions para lançar a fila automaticamente.');
+        return;
+    }
+    const selecionados = window.__filaLancamentoEsisla.filter(x => x.selected && (x.audit?.status_fila !== 'BLOQUEADA' || x.audit?.auditado_adm));
+    if (!selecionados.length) {
+        alert('Nenhuma ficha apta selecionada para lançar.');
+        return;
+    }
+
+    const batchId = 'batch_' + Date.now();
+    const itensEnvio = selecionados.map(item => _montarPayloadItemEsisla(item.full, item.id, item.fichaTexto));
+    selecionados.forEach(item => { item.execStatus = 'aguardando'; item.execDetail = ''; });
+    window.__loteEsislaAtivo = { batchId, ids: selecionados.map(x => x.id), total: itensEnvio.length };
+
+    const bar = document.getElementById('filaEsislaBatchProgressBar');
+    if (bar) bar.style.display = 'block';
+    const tit = document.getElementById('filaBatchStatusTitle');
+    if (tit) tit.textContent = `⚡ Iniciando lote de ${itensEnvio.length} perícia(s) no e-SISLA...`;
+    const fill = document.getElementById('filaBatchBarFill');
+    if (fill) fill.style.width = '5%';
+
+    renderModalFilaLancamentoEsisla();
+    window.postMessage({
+        type: 'AMBIENTAL_INICIAR_LOTE_ESISLA',
+        batchId,
+        itens: itensEnvio
+    }, '*');
+}
+window.iniciarLancamentoEmLoteEsisla = iniciarLancamentoEmLoteEsisla;
+
+function pararLoteEsisla() {
+    window.postMessage({ type: 'AMBIENTAL_PARAR_LOTE_ESISLA' }, '*');
+}
+window.pararLoteEsisla = pararLoteEsisla;
+
+function pularItemLoteEsisla() {
+    const btnP = document.getElementById('btnFilaPularItem');
+    if (btnP) btnP.style.display = 'none';
+    window.postMessage({ type: 'AMBIENTAL_PULAR_ITEM_LOTE' }, '*');
+}
+window.pularItemLoteEsisla = pularItemLoteEsisla;
+
+function _atualizarProgressoLoteUI(evt) {
+    const bar = document.getElementById('filaEsislaBatchProgressBar');
+    if (bar) bar.style.display = 'block';
+    const total = evt.total || window.__loteEsislaAtivo?.total || 1;
+    if (Array.isArray(evt.results) && window.__loteEsislaAtivo) {
+        window.__loteEsislaAtivo.doneCount = evt.results.length;
+    }
+    const doneCount = Array.isArray(evt.results) ? evt.results.length : (window.__loteEsislaAtivo?.doneCount || 0);
+    const pct = Math.min(100, Math.round(((doneCount + (evt.itemStatus === 'running' ? 0.35 : 0)) / total) * 100));
+
+    const fill = document.getElementById('filaBatchBarFill');
+    if (fill) fill.style.width = `${pct}%`;
+    const tit = document.getElementById('filaBatchStatusTitle');
+    if (tit) tit.textContent = `⚡ Lote em andamento: ${doneCount}/${total} concluída(s) · Atual: ${evt.servidor || evt.protocolo || '—'}`;
+    const det = document.getElementById('filaBatchStatusDetail');
+    if (det) det.textContent = evt.detail || `Protocolo ${evt.protocolo || '—'} (${evt.itemStatus || ''})`;
+
+    const item = window.__filaLancamentoEsisla.find(x => String(x.protocolo) === String(evt.protocolo));
+    if (item) {
+        item.execStatus = evt.itemStatus || 'running';
+        if (evt.detail) item.execDetail = evt.detail;
+    }
+    const btnP = document.getElementById('btnFilaPularItem');
+    if (btnP) btnP.style.display = evt.itemStatus === 'erro' ? 'inline-flex' : 'none';
+    renderModalFilaLancamentoEsisla();
+}
+
+function _finalizarProgressoLoteUI(evt) {
+    const tit = document.getElementById('filaBatchStatusTitle');
+    const fill = document.getElementById('filaBatchBarFill');
+    const det = document.getElementById('filaBatchStatusDetail');
+    const btnP = document.getElementById('btnFilaPularItem');
+    if (btnP) btnP.style.display = 'none';
+    if (fill) fill.style.width = '100%';
+    const resList = Array.isArray(evt.results) ? evt.results : [];
+    const okCnt = resList.filter(r => r.status === 'concluido').length;
+    if (tit) tit.textContent = evt.stopped
+        ? `⏹️ Lote interrompido (${okCnt}/${evt.total || resList.length} concluída(s))`
+        : `✅ Lote concluído! ${okCnt}/${evt.total || resList.length} perícia(s) lançada(s) no e-SISLA!`;
+    if (det) det.textContent = 'Todos os resultados concluídos foram registrados e já podem ser exportados em CSV pelo botão abaixo.';
+    window.__loteEsislaAtivo = null;
+    renderModalFilaLancamentoEsisla();
+    if (typeof toast === 'function') toast(`✅ Lote e-SISLA finalizado: ${okCnt} perícia(s) concluída(s)!`, 'success');
+}
 
 async function toggleEsislaLancado(enc, btnEl) {
     const id = decodeURIComponent(enc);
